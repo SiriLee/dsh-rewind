@@ -60,13 +60,13 @@ failures are reported rather than hidden.
 A failed gate fails closed: an invalid target, a missing store, a missing
 checkpoint, or a cancelled invocation aborts the rewind with an error. A store
 written by a **newer** build is refused as a whole — no checkpoint or version is
-read, written or restored — while the conversation rewind still works. An
-explicit clear or the age-based sweep is a whole-directory operation, so it does
-not consult the store version.
+read, written or restored — while the conversation rewind still works. The
+age-based sweep is a whole-directory operation, so it does not consult the store
+version.
 
-**Automatic store deletion.** Two things delete session checkpoint directories: the opt-in
-`snapshot-auto-cleanup` sweep (off by default) removes whole directories of
-long-inactive sessions; separately, the new storage is discarded when the
+**Automatic store deletion.** Two things delete session checkpoint directories:
+the opt-in automatic snapshot cleanup (off by default) removes whole directories
+of long-inactive sessions; separately, the new storage is discarded when the
 session format has changed (a DSH upgrade) or the store marker is not this
 build's; old members are untouched. Both stay confined to the store root, never
 follow a symlink out of it, never touch the conversation log, and the sweep

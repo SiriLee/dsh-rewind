@@ -18,17 +18,16 @@ credentials access.
 The module map:
 
 ```
-src/index.ts            host plugin: /snapshot-auto-cleanup, v1 routes + checkpoint pipeline
+src/index.ts            host plugin: v1 routes + checkpoint pipeline + automatic cleanup
 src/engine.ts           host-internal preview/commit operations behind the v1 routes
 src/rewind.ts           pure planning: target resolution, surface range, candidate listing
 src/snapshot.ts         checkpoint store: dense manifests, first-touch capture,
-                        restore/preview, retention/GC, whole-session cleanup
+                        restore/preview, retention/GC, stale-session sweep
 src/snapshot-format.ts  durable format: naming, meta/checkpoint codecs,
                         structural validation
 src/snapshot-fs.ts      filesystem primitives: atomic JSON, streaming compares,
                         location pin, unsafe-target rejection
-src/snapshot-cleanup.ts cleanup policy + config persistence + auto-sweep throttle
-src/locales.ts          host i18n (t() renderer, HostKey)
+src/snapshot-cleanup.ts cleanup policy + auto-sweep throttle
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
 src/client/command-takeover.ts  command-face takeover service (ctx.dshRewind.commands)
 src/client/icon.tsx     the shared ↶ glyph (row action and command row)
@@ -53,7 +52,7 @@ src/client/build-info.ts  client build identity (__DSH_REWIND_VERSION__ / __DSH_
 src/client/log.ts       client logger (namespaced, dsh-rewind.debug-gated)
 scripts/build.mjs       esbuild: lib/index.js (host ESM) + lib/client.js (loader closure) + .d.ts
 scripts/update-badge.mjs       regenerate the tests badge (CI only)
-scripts/verify-host.mjs end-to-end host verification (checkpoint pipeline + restore + clear)
+scripts/verify-host.mjs end-to-end host verification (checkpoint pipeline + restore)
 scripts/session-decode.mjs / session-encode.mjs  `.jsonl.zstd` codec (test fixtures)
 tests/                  vitest suites (rewind / checkpoint / client / lifecycle / compatibility)
 docs/                   maintainer docs: compat/, release/ subdirectories
@@ -142,8 +141,8 @@ tools/execute       first touch: for write / edit, before the body runs, a path
 load / GC           read meta, drop malformed/orphan manifests, retain the
                     bounded window, reclaim unreferenced versions; current
                     stays undefined until the next admitted step.
-clearSession /      whole-session cleanup deletes the session directory
-pruneStale          (new storage and old members), independent of references.
+pruneStale          stale-session sweep deletes the session directory
+                    (new storage and old members), independent of references.
 ```
 
 ## Open directions

@@ -10,6 +10,16 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.2.2-rc.1 <0.3.0-0`
 
+### 其他变更
+
+- **移除 `/snapshot-auto-cleanup` 命令及其手动清理入口。** 这是一条低频的手动触发渠道，却需要宿主侧的命令注册、参数解析、宿主文案和配置写入；移除后清理只保留自动路径，缩小宿主侧侵入面、减少维护面。需要调整清理行为时，直接在插件设置卡片或配置文件中修改开关与过期天数；要清理某个会话的快照，停止宿主后删除默认位于 `<dsh home>/rewind-snapshots/` 下的对应会话目录即可。
+
+---
+
+### Chores
+
+- **Remove the `/snapshot-auto-cleanup` command and its manual cleanup entry.** The command was a low-frequency manual trigger that required host-side command registration, argument parsing, localized messages and config writes; removing it leaves the automatic path as the only cleanup surface, narrowing the host-side footprint and reducing maintenance. To adjust cleanup, edit the switch and cutoff in the plugin settings card or profile config; to clear a specific session's snapshots, stop the host and delete that session's directory under the default `<dsh home>/rewind-snapshots/` store.
+
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.24.1...vNEXT
 
 ## [0.24.1] - 2026-11-24
