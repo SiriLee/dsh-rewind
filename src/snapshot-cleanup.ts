@@ -1,12 +1,12 @@
 /**
- * Snapshot cleanup policy: the config-backed policy, its validation, the
- * `/snapshot-auto-cleanup` command's argument grammar, and the auto-sweep
- * throttle. Kept free of host wiring so the policy and the parser are
- * unit-testable in isolation; `src/index.ts` is the only consumer.
+ * Snapshot cleanup policy: the live policy, the auto-sweep throttle and its
+ * persisted last-sweep state. Kept free of host wiring so the policy and the
+ * auto-sweep are unit-testable in isolation; `src/index.ts` is the only
+ * consumer.
  *
  * Semantics (the "cleanup" vocabulary deliberately avoids "retention"):
  * - `enabled` toggles the AUTOMATIC (24h) sweep. `false` (the default) keeps
- *   every snapshot — the pre-feature behavior — and never persists a policy.
+ *   every snapshot — the pre-feature behavior.
  * - `maxAgeDays` is the only "keep" knob: a finished session dir whose newest
  *   member stamp is older than this many days of idle is removed by a sweep.
  *   `0`/negative/non-integer are rejected, so a broken value can never steer
@@ -14,8 +14,7 @@
  * - The policy is this plugin entry's live configuration (`autoCleanupEnabled` /
  *   `autoCleanupMaxAgeDays` — named for what they gate, because the entry's own
  *   `disabled:` flag sits beside them in the same document); an absent value is
- *   the safe default (off), and an invalid one fail-closes a sweep (deletes
- *   nothing) instead of guessing.
+ *   the safe default (off).
  *
  * @module dsh-rewind/snapshot-cleanup
  */
@@ -43,66 +42,11 @@ export const DEFAULT_CLEANUP_CONFIG: CleanupConfig = { enabled: false, maxAgeDay
  * `Config` schema (see `src/index.ts`) declares both as `.volatile()`, which is
  * what makes them user-editable in the Plugins page and live-updated without a
  * restart. These are the DOCUMENT's field names; the resolved policy keeps its
- * own ({@link CleanupConfig}), and the adapter below is the one place that maps
- * between the two.
+ * own ({@link CleanupConfig}).
  */
 export interface CleanupSettings {
   readonly autoCleanupEnabled: Volatile<boolean>
   readonly autoCleanupMaxAgeDays: Volatile<number>
-}
-
-/**
- * The host settings service's entry write port. A write is a revision-fenced
- * document mutation, so clearing a field is what lets it re-inherit the schema
- * default instead of pinning a copy of it.
- */
-export interface CleanupConfigWriter {
-  /** Entry id the write addresses (this plugin's profile entry). */
-  readonly entryId: string
-  /** Merge field values into the entry's user layer. */
-  update(entryId: string, patch: { autoCleanupEnabled?: boolean; autoCleanupMaxAgeDays?: number }): Promise<void>
-  /** Remove fields from the entry's user layer, restoring the inherited value. */
-  clear(entryId: string, fields: readonly string[]): Promise<void>
-}
-
-/** A validated policy read/write port the command + auto-sweep use. */
-export interface CleanupConfigStore {
-  /** The resolved policy (always schema-valid, fail-closes when unavailable). */
-  load(): CleanupConfig
-  /** Persist a validated policy, throwing when invalid or unavailable. */
-  save(next: CleanupConfig): Promise<void>
-}
-
-/**
- * Adapter over the live {@link CleanupSettings} references and the host's entry
- * write port, mapping the document's field names onto the resolved policy's own.
- * Reads re-read the references, so a settings write is visible without a
- * remount; writes validate via `parseCleanupConfig` first, so a bad value can
- * never reach the document (defense-in-depth below the schema), and a defaulted
- * field is cleared rather than pinned.
- */
-export function volatileCleanupStore(
-  settings: CleanupSettings,
-  writer: CleanupConfigWriter,
-): CleanupConfigStore {
-  return {
-    load: () => ({
-      enabled: settings.autoCleanupEnabled.get() ?? DEFAULT_CLEANUP_CONFIG.enabled,
-      maxAgeDays: settings.autoCleanupMaxAgeDays.get() ?? DEFAULT_CLEANUP_CONFIG.maxAgeDays,
-    }),
-    save: async (next) => {
-      const parsed = parseCleanupConfig({ enabled: next.enabled, maxAgeDays: next.maxAgeDays })
-      if (!parsed.ok) throw new RangeError(parsed.error)
-      const clear: string[] = []
-      const patch: { autoCleanupEnabled?: boolean; autoCleanupMaxAgeDays?: number } = {}
-      if (parsed.config.enabled === DEFAULT_CLEANUP_CONFIG.enabled) clear.push('autoCleanupEnabled')
-      else patch.autoCleanupEnabled = parsed.config.enabled
-      if (parsed.config.maxAgeDays === DEFAULT_CLEANUP_CONFIG.maxAgeDays) clear.push('autoCleanupMaxAgeDays')
-      else patch.autoCleanupMaxAgeDays = parsed.config.maxAgeDays
-      if (clear.length > 0) await writer.clear(writer.entryId, clear)
-      if (Object.keys(patch).length > 0) await writer.update(writer.entryId, patch)
-    },
-  }
 }
 
 /** Default auto-sweep cadence (once a day); `autoSweepIntervalMs` overrides it. */
@@ -201,87 +145,6 @@ export async function runAutoCleanupCheck(
     await saveLastSweepAt(deps.statePath, Date.now())
   } catch (error) {
     deps.log(`[dsh-rewind] snapshot auto-cleanup failed: ${error instanceof Error ? error.message : String(error)}`)
-  }
-}
-
-/**
- * Validate one parsed JSON value into a {@link CleanupConfig}. Tolerates
- * unknown extra keys; rejects a present-but-wrong-typed known key. Missing
- * known keys fall back to the safe default.
- */
-export function parseCleanupConfig(raw: unknown): { ok: true; config: CleanupConfig } | { ok: false; error: string } {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ok: false, error: 'config must be a JSON object' }
-  }
-  const record = raw as Record<string, unknown>
-  let enabled = DEFAULT_CLEANUP_CONFIG.enabled
-  let maxAgeDays = DEFAULT_CLEANUP_CONFIG.maxAgeDays
-  if (record['enabled'] !== undefined) {
-    if (typeof record['enabled'] !== 'boolean') return { ok: false, error: '"enabled" must be a boolean' }
-    enabled = record['enabled']
-  }
-  if (record['maxAgeDays'] !== undefined) {
-    const value = record['maxAgeDays']
-    if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
-      return { ok: false, error: '"maxAgeDays" must be a positive integer' }
-    }
-    maxAgeDays = value
-  }
-  return { ok: true, config: { enabled, maxAgeDays } }
-}
-
-/** A parsed `/snapshot-auto-cleanup` command (excludes the error branch). */
-export type CleanupCommand =
-  | { action: 'status' | 'on' | 'off' }
-  | { action: 'max-age'; value: number }
-  | { action: 'run'; target: 'rules' | 'current'; apply: boolean }
-
-/**
- * Parse the free-form text after `/snapshot-auto-cleanup`. Pure so it is
- * unit-testable; `src/index.ts` maps the resolved action onto the store / the
- * config file. `max-age` returns the validated positive day count.
- *
- * The `run` verb is the single manual-cleanup action. `--apply` is the ONLY
- * execute-vs-dry-run switch (position-independent): without it the action is a
- * dry-run preview. `--current` re-targets the action to the ACTIVE session's
- * snapshots (the manual "clear this session now"); without it, `run` keeps its
- * age-based stale-session sweep semantics. The old `run-apply` abbreviation is
- * gone — use `run --apply`.
- */
-export function parseCleanupCommand(rawInput: string): CleanupCommand | { error: string } {
-  const parts = rawInput.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return { action: 'status' }
-  switch (parts[0]) {
-    case 'status':
-      return parts.length === 1 ? { action: 'status' } : { error: 'usage: /snapshot-auto-cleanup status' }
-    case 'on':
-      return parts.length === 1 ? { action: 'on' } : { error: 'usage: /snapshot-auto-cleanup on' }
-    case 'off':
-      return parts.length === 1 ? { action: 'off' } : { error: 'usage: /snapshot-auto-cleanup off' }
-    case 'max-age': {
-      if (parts.length !== 2) return { error: 'usage: /snapshot-auto-cleanup max-age <days>' }
-      const days = Number(parts[1])
-      if (!Number.isInteger(days) || days <= 0) return { error: '"max-age" must be a positive integer (days)' }
-      return { action: 'max-age', value: days }
-    }
-    case 'run-apply':
-      return { error: 'the "run-apply" abbreviation was removed; use "run --apply"' }
-    case 'run': {
-      let apply = false
-      let current = false
-      for (const rawFlag of parts.slice(1)) {
-        if (rawFlag === '--apply') {
-          apply = true
-        } else if (rawFlag === '--current') {
-          current = true
-        } else {
-          return { error: `unknown /snapshot-auto-cleanup run flag "${rawFlag}"` }
-        }
-      }
-      return { action: 'run', target: current ? 'current' : 'rules', apply }
-    }
-    default:
-      return { error: `unknown /snapshot-auto-cleanup subcommand "${parts[0]}"` }
   }
 }
 

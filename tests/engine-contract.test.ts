@@ -79,7 +79,6 @@ interface Harness {
   readonly config: ReturnType<typeof testConfig>
   readonly routes: Map<string, Route>
   readonly agents: Map<string, Agent>
-  readonly commands: Map<string, { readonly name: string; readonly handler: (invocation: unknown) => Promise<unknown> }>
   /** Make the next agent-registry lookup throw (the `internal` path). */
   faultRegistry(message: string): void
   appendUser(session: Session, text?: string): { message: UserMessage; seq: number }
@@ -115,14 +114,7 @@ async function createHarness(options: {
   const routes = new Map<string, Route>()
   const agents = new Map<string, Agent>()
   let registryFault: Error | undefined
-  const commands = new Map<string, { name: string; handler: (invocation: unknown) => Promise<unknown> }>()
   const ctx = new Context()
-  ctx.provide('commands', {
-    register: (definition: { name: string; handler: (invocation: unknown) => Promise<unknown> }) => {
-      commands.set(definition.name, definition)
-      return async () => { commands.delete(definition.name) }
-    },
-  })
   ctx.provide('fs', fakeFs())
   ctx.provide('workingDirectory', { ensure: async () => ws })
   ctx.provide('agents', {
@@ -133,9 +125,6 @@ async function createHarness(options: {
   })
   ctx.provide('settings', {
     configure: () => () => {},
-    describe: () => [],
-    update: async () => {},
-    mutate: async () => {},
   })
   ctx.provide('connection', {
     fetch: {
@@ -184,7 +173,6 @@ async function createHarness(options: {
     config,
     routes,
     agents,
-    commands,
     faultRegistry(message) { registryFault = new Error(message) },
     appendUser(session, text = 'hello') {
       agentFor(session)
