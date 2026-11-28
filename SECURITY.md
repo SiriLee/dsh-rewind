@@ -59,7 +59,7 @@ If the problem is in DSH itself or in another plugin, report it to that project.
 - a crash, a corrupt checkpoint, or a missing/wrong-sized recorded version that
   loses a live file or lets unrecorded state be written back;
 - parsing, modifying, or deleting old-format snapshot data instead of leaving it
-  to whole-session cleanup;
+  to the stale-session sweep;
 - a hostile session-log entry or tool argument escaping the containment that
   document describes.
 

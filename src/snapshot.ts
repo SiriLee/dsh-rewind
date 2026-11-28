@@ -11,9 +11,8 @@
  *
  * All mutations run under a per-session promise lock. The newest 100 manifests
  * are retained; versions referenced by none of them are deleted after each new
- * checkpoint and on load. Old per-call snapshot layouts are never read: their
- * members are only counted by whole-session cleanup and removed with the
- * entire session directory.
+ * checkpoint and on load. Old per-call snapshot layouts are never read: the
+ * stale-session sweep removes their members with the entire session directory.
  *
  * @module dsh-rewind/snapshot
  */
@@ -864,7 +863,7 @@ export class SnapshotStore {
     return warnings
   }
 
-  /** Drop in-memory state after a clear or a removed directory. */
+  /** Drop in-memory state before a reload or after a removed directory. */
   private resetState(state: SessionState): void {
     state.loaded = false
     state.unavailable = undefined
