@@ -253,7 +253,8 @@ Where the controls live is your call:
 Expose only the fields you decide to support; anything you leave out stays
 editable in the profile config. Store options — `snapshotDir`, `dshHome`,
 `maxFileBytes` — are read when the plugin mounts, so a change needs a remount
-or a restart. The policy fields apply live.
+or a restart. The policy fields are live references; cleanup reads them at its
+once-per-mount check.
 
 If you set a value the user may not want, leave a way back: `unset(field)`
 returns the field to your value, not to the engine default, so label it "restore
