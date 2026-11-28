@@ -1,11 +1,10 @@
 /**
- * Snapshot cleanup policy: the live policy, the auto-sweep throttle and its
- * persisted last-sweep state. Kept free of host wiring so the policy and the
- * auto-sweep are unit-testable in isolation; `src/index.ts` is the only
- * consumer.
+ * Snapshot cleanup policy: the live policy and the auto-sweep. Kept
+ * free of host wiring so the policy and the sweep are unit-testable in
+ * isolation; `src/index.ts` is the only consumer.
  *
  * Semantics (the "cleanup" vocabulary deliberately avoids "retention"):
- * - `enabled` toggles the AUTOMATIC (24h) sweep. `false` (the default) keeps
+ * - `enabled` toggles the AUTOMATIC sweep. `false` (the default) keeps
  *   every snapshot — the pre-feature behavior.
  * - `maxAgeDays` is the only "keep" knob: a finished session dir whose newest
  *   member stamp is older than this many days of idle is removed by a sweep.
@@ -19,10 +18,7 @@
  * @module dsh-rewind/snapshot-cleanup
  */
 
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import type { Volatile } from '@deepseek-ai/cordis'
-import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 
 /** The cleanup policy, as resolved from this plugin entry's configuration. */
 export interface CleanupConfig {
@@ -49,44 +45,6 @@ export interface CleanupSettings {
   readonly autoCleanupMaxAgeDays: Volatile<number>
 }
 
-/** Default auto-sweep cadence (once a day); `autoSweepIntervalMs` overrides it. */
-export const AUTO_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000
-
-/** The state file that records the last automatic-sweep wall-clock time. */
-export const STATE_FILENAME = 'snapshot-cleanup-last-sweep.json'
-
-/**
- * Resolve the last-sweep state path. It sits under the harness home so the
- * 24h cadence SURVIVES a host restart (a real deployment is rarely up 24/7,
- * so an in-memory timestamp would reset on every boot and re-sweep too often).
- */
-export function resolveCleanupStatePath(dshHome?: string): string {
-  return join(resolveDshHome(dshHome), STATE_FILENAME)
-}
-
-/**
- * Read the persisted last-sweep time (epoch ms). A missing or corrupt file
- * reads as `0` ("never swept"), so the next activity runs the sweep — which is
- * safe because the sweep is idempotent and never deletes the active session.
- */
-export async function loadLastSweepAt(path: string): Promise<number> {
-  try {
-    const raw = JSON.parse(await readFile(path, 'utf8')) as { lastSweepAt?: unknown }
-    const value = raw['lastSweepAt']
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0
-  } catch {
-    return 0 // missing / unreadable / corrupt: treat as never swept
-  }
-}
-
-/** Persist the last-sweep time, atomically (temp + rename). */
-export async function saveLastSweepAt(path: string, ms: number): Promise<void> {
-  const tmp = `${path}.tmp`
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(tmp, JSON.stringify({ lastSweepAt: ms }), 'utf8')
-  await rename(tmp, path)
-}
-
 /** The slice of a store `runAutoCleanupCheck` needs (pruneStale). */
 export interface AutoCleanupPruner {
   pruneStale(opts: { keepActiveId?: string; maxAgeDays: number; dryRun?: boolean }): Promise<unknown>
@@ -104,25 +62,20 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 }
 
 /**
- * The one-shot auto-cleanup check. Loads the policy + persisted last-sweep time
- * and, only when enabled AND >=24h since the last sweep, runs the sweep and
- * re-anchors the window on disk. Dependencies (store, paths, logger) are
- * injected so the composition is unit-testable without a host. Never rejects:
- * a corrupt config fail-closes (no deletion) and logs, a prune failure logs.
+ * The automatic-cleanup check. Loads the live policy and, when it is enabled,
+ * runs the sweep. Dependencies (store, logger) are injected so the composition
+ * is unit-testable without a host. Never rejects: an unavailable config
+ * fail-closes (no deletion) and logs, and a prune failure logs.
  *
  * `sessionId` is the active session directory that must never be pruned.
- * `signal` is the caller's mount lifecycle: an abort before the prune or before
- * the re-anchor stops the sweep (a live plugin unload must not keep deleting
- * under a disposed owner).
+ * `signal` is the caller's mount lifecycle: an abort before the prune stops the
+ * sweep (a live plugin unload must not keep deleting under a disposed owner).
  */
 export async function runAutoCleanupCheck(
   deps: {
     pruner: AutoCleanupPruner
     readConfig: () => Promise<{ ok: true; config: CleanupConfig } | { ok: false; error: string }>
-    statePath: string
     log: (msg: string) => void
-    /** Sweep cadence in ms; defaults to {@link AUTO_SWEEP_INTERVAL_MS}. */
-    intervalMs?: number
     /** Optional mount lifecycle signal; absent means "never cancelled". */
     signal?: AbortSignal
   },
@@ -136,23 +89,8 @@ export async function runAutoCleanupCheck(
     }
     if (!loaded.config.enabled) return
     if (isAborted(deps.signal)) return
-    if (!shouldRunAutoSweep(await loadLastSweepAt(deps.statePath), Date.now(), deps.intervalMs)) return
-    if (isAborted(deps.signal)) return
     await deps.pruner.pruneStale({ keepActiveId: sessionId, maxAgeDays: loaded.config.maxAgeDays })
-    // Re-anchoring after an unload would claim a sweep that a fresh mount then
-    // skips for a full cadence, so the window only moves while the mount is alive.
-    if (isAborted(deps.signal)) return
-    await saveLastSweepAt(deps.statePath, Date.now())
   } catch (error) {
     deps.log(`[dsh-rewind] snapshot auto-cleanup failed: ${error instanceof Error ? error.message : String(error)}`)
   }
-}
-
-/**
- * The auto-sweep throttle: `lastAtMs` of `0` means "never ran" (a fresh
- * process), so the first call always sweeps; after that a call within
- * `intervalMs` is a no-op. `autoSweepIntervalMs` sets the cadence.
- */
-export function shouldRunAutoSweep(lastAtMs: number, nowMs: number, intervalMs = AUTO_SWEEP_INTERVAL_MS): boolean {
-  return nowMs - lastAtMs >= intervalMs
 }

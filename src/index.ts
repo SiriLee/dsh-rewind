@@ -42,9 +42,7 @@ import {
 } from './engine.ts'
 import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type RestoreOutcome } from './snapshot.ts'
 import {
-  AUTO_SWEEP_INTERVAL_MS,
   DEFAULT_CLEANUP_CONFIG,
-  resolveCleanupStatePath,
   runAutoCleanupCheck,
   type CleanupConfig,
   type CleanupSettings,
@@ -72,8 +70,6 @@ export interface RewindConfig {
   readonly dshHome?: string
   /** Per-file checkpoint cap in bytes; `0` disables the cap. Default {@link DEFAULT_MAX_FILE_BYTES}. */
   readonly maxFileBytes?: number
-  /** Automatic snapshot-sweep cadence in ms. Default {@link AUTO_SWEEP_INTERVAL_MS}. */
-  readonly autoSweepIntervalMs?: number
 }
 
 /** Who owns the action interface while a takeover claim is present. */
@@ -109,7 +105,6 @@ export const Config = z.object({
   snapshotDir: z.string().required(false),
   dshHome: z.string().required(false),
   maxFileBytes: z.number().step(1).min(0).default(DEFAULT_MAX_FILE_BYTES),
-  autoSweepIntervalMs: z.number().step(1).min(1).default(AUTO_SWEEP_INTERVAL_MS),
   uiOwner: z.union(['auto', 'self']).default(DEFAULT_UI_OWNER).volatile(),
   fileCheckpointingEnabled: z.boolean().default(DEFAULT_FILE_CHECKPOINTING_ENABLED).volatile(),
   autoCleanupEnabled: z.boolean().default(DEFAULT_CLEANUP_CONFIG.enabled).volatile(),
@@ -548,32 +543,27 @@ async function syncCommittedFiles(
   })
 }
 
-/** Whether THIS MOUNT already ran its one-shot auto-cleanup check. */
+/** Whether THIS MOUNT already ran its auto-cleanup check. */
 let autoSweepChecked = false
 
 /**
- * One-shot lazy auto-cleanup gate. The FIRST session activity of a mount (a
- * user message or a tool result) performs a single check: it reads the policy
- * and the persisted last-sweep time and, only when enabled AND the configured
- * cadence has elapsed, runs the sweep and re-anchors the window on disk. After
- * that one check the mount stops considering auto-cleanup (a mount reads the
- * policy at most once), while the cadence survives a restart because the
- * last-sweep time is persisted rather than kept in memory. Runs in the
- * background (voided by callers) and NEVER rejects: an invalid config
- * fail-closes (deletes nothing) and logs, and a prune failure logs — neither
- * blocks the activity that triggered it. The active `sessionId` is the one
- * directory that must never be pruned.
+ * Lazy auto-cleanup gate. The first session activity of a mount (a user
+ * message or a tool call) checks the live policy and, when enabled, runs the
+ * sweep. After that the mount does not check again; a restart or remount
+ * resets the gate. Runs in the background (voided by callers) and NEVER
+ * rejects: an unavailable config fail-closes (deletes nothing) and logs, and a
+ * prune failure logs — neither blocks the activity that triggered it. The
+ * active `sessionId` is the one directory that must never be pruned.
  *
  * The gate is re-armed by every `apply` (see the reset there), so a live
  * disable → enable round trip checks again instead of inheriting the previous
  * mount's "already checked" flag.
- * @param signal - the mount's lifecycle signal; an aborted mount writes nothing.
+ * @param signal - the mount's lifecycle signal; an aborted mount prunes nothing.
  */
 async function maybeRunAutoCleanup(
   ctx: Context,
   store: SnapshotStore,
   sessionId: string | undefined,
-  dshHome: string | undefined,
   config: Config | undefined,
   signal: AbortSignal | undefined,
 ): Promise<void> {
@@ -583,9 +573,7 @@ async function maybeRunAutoCleanup(
     await runAutoCleanupCheck({
       pruner: store,
       readConfig: () => readCleanupPolicy(config),
-      statePath: resolveCleanupStatePath(dshHome),
       log: msg => ctx.logger.warn(msg),
-      ...(config?.autoSweepIntervalMs === undefined ? {} : { intervalMs: config.autoSweepIntervalMs }),
       ...(signal === undefined ? {} : { signal }),
     }, sessionId)
   } catch (error) {
@@ -643,7 +631,7 @@ async function readCleanupPolicy(
  *  (`fileCheckpointingEnabled`, cleanup `enabled`/`maxAgeDays`).
  */
 export function apply(ctx: Context, config?: Config): void {
-  // Fresh per-mount host state: a fired one-shot sweep gate would otherwise
+  // Fresh per-mount host state: a fired sweep gate would otherwise
   // survive a live disable → enable round trip.
   autoSweepChecked = false
   // Cancels this mount's in-flight background work when the fiber disposes: the
@@ -705,7 +693,7 @@ export function apply(ctx: Context, config?: Config): void {
     if (isSubagentSession(session)) return decision
     // Subagents returned above; only a real session may claim the sweep's
     // active-session exemption.
-    void maybeRunAutoCleanup(ctx, store, session.id, dshHome, config, lifecycle.signal)
+    void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal)
     try {
       if (!isFileCheckpointingEnabled(config)) {
         // The off period is a coverage gap: the previous message's manifest
@@ -782,7 +770,7 @@ export function apply(ctx: Context, config?: Config): void {
       if (lifecycle.signal.aborted) return next()
       const session = exec.agent?.session
       if (session !== undefined && !isSubagentSession(session)) {
-        void maybeRunAutoCleanup(ctx, store, session.id, dshHome, config, lifecycle.signal)
+        void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal)
       }
       try {
         if (!isFileCheckpointingEnabled(config)) {

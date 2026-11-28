@@ -10,7 +10,7 @@
  * @module tests/lifecycle-roundtrip
  */
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +19,6 @@ import { createVolatile, updateVolatile } from '@deepseek-ai/cosmokit'
 import { SESSION_FORMAT_VERSION, Session, SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { apply, Config, inject } from '../src/index.ts'
-import { resolveCleanupStatePath } from '../src/snapshot-cleanup.ts'
 import { testConfig, textMessage } from './helpers.ts'
 
 /** A function a mount yielded; its return value is awaited on dispose. */
@@ -335,27 +334,44 @@ describe('live disable → enable round trip', () => {
     return check()
   }
 
-  it('re-arms the one-shot auto-cleanup check on every mount', async () => {
-    // The gate reads the policy once per mount and, only when enabled, sweeps
-    // and re-anchors the 24h window — the state file is the observable proof
-    // that the policy was read. A fresh mount must check again.
-    const stateFile = resolveCleanupStatePath(root)
-    await rm(stateFile, { force: true })
+  it('re-arms the auto-cleanup check on every mount', async () => {
+    // The first activity of each mount performs the single check. A stale
+    // session directory is the observable proof; a directory appearing after
+    // that check waits for the next mount, then is swept.
+    const seedStale = async (sessionId: string): Promise<string> => {
+      const dir = join(snapRoot, sessionId)
+      const checkpoints = join(dir, 'checkpoints')
+      await mkdir(checkpoints, { recursive: true })
+      const file = join(checkpoints, 'm1.json')
+      await writeFile(file, '{}', 'utf8')
+      const t = new Date(Date.now() - 40 * 86_400_000)
+      await utimes(file, t, t)
+      await utimes(checkpoints, t, t)
+      await utimes(dir, t, t)
+      return dir
+    }
+
     const first = mount({ fs: true })
     apply(first.ctx, testConfig({ snapshotDir: snapRoot, dshHome: root, autoCleanupEnabled: true }))
     const [firstSession] = userMessage()
+    const firstStale = await seedStale('stale-first')
     await preStep(first, firstSession, [])
-    expect(await waitUntil(() => existsSync(stateFile))).toBe(true)
+    expect(await waitUntil(() => !existsSync(firstStale))).toBe(true)
+
+    // A later activity in the same mount does not check again: this directory
+    // waits for the next mount, then is swept.
+    const secondStale = await seedStale('stale-second')
+    await preStep(first, firstSession, [])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(existsSync(secondStale)).toBe(true)
     await first.dispose()
 
-    // The previous mount consumed the one-shot gate; a fresh mount must check
-    // again (the flag is per mount, the 24h throttle itself is on disk).
-    await rm(stateFile, { force: true })
+    // A fresh mount re-arms the gate.
     const second = mount({ fs: true })
     apply(second.ctx, testConfig({ snapshotDir: snapRoot, dshHome: root, autoCleanupEnabled: true }))
     const [secondSession] = userMessage()
     await preStep(second, secondSession, [])
-    expect(await waitUntil(() => existsSync(stateFile))).toBe(true)
+    expect(await waitUntil(() => !existsSync(secondStale))).toBe(true)
     await second.dispose()
   })
 })
