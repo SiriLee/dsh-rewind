@@ -23,7 +23,7 @@
   structural validation.
 - `src/snapshot-fs.ts` — filesystem primitives: atomic JSON, streaming byte
   compares, location pin, unsafe-target rejection.
-- `src/snapshot-cleanup.ts` — cleanup policy and auto-sweep throttle.
+- `src/snapshot-cleanup.ts` — cleanup policy and auto-sweep.
 - `src/client/` — client plugin: `/rewind` and `/undo` commands, ↶ button, mode
   popover, hidden-span computation.
 - `scripts/` — build, badge, host verification, session codec.

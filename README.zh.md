@@ -84,7 +84,6 @@ dsh plugin --profile <name> remove dsh-rewind-plugin
 
 # 如需同时删除本地数据
 rm -rf <dsh home>/rewind-snapshots
-rm <dsh home>/snapshot-cleanup-last-sweep.json
 ```
 
 本插件的配置项保存在当前 Profile 的配置文件 `cordis.patch.yml` 中。如需彻底清理，可手动删除对应条目。

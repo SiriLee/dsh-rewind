@@ -27,7 +27,7 @@ src/snapshot-format.ts  durable format: naming, meta/checkpoint codecs,
                         structural validation
 src/snapshot-fs.ts      filesystem primitives: atomic JSON, streaming compares,
                         location pin, unsafe-target rejection
-src/snapshot-cleanup.ts cleanup policy + auto-sweep throttle
+src/snapshot-cleanup.ts cleanup policy + auto-sweep
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
 src/client/command-takeover.ts  command-face takeover service (ctx.dshRewind.commands)
 src/client/icon.tsx     the shared ↶ glyph (row action and command row)

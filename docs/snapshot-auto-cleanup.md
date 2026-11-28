@@ -9,9 +9,9 @@ manifest per message under `checkpoints/`, shared content versions under
 ## What it does
 
 **Automatic cleanup** (off by default): the plugin can remember which sessions
-you've stopped using, and now and then remove their snapshot directories to keep
-disk usage down. It never touches your active session, and it never touches your
-conversation.
+you've stopped using, and remove their snapshot directories on the first session
+activity after the plugin mounts to keep disk usage down. It never touches your
+active session, and it never touches your conversation.
 
 ## Settings
 
@@ -28,13 +28,12 @@ configuration card:
 
 Automatic cleanup runs only when enabled. Each plugin mount (normally one host
 process) performs at most one check: the first session activity (a user message
-or a tool call) reads the persisted last-sweep time and sweeps only when at least
-one cadence has passed — one day by default (`autoSweepIntervalMs`). If
-automatic cleanup is off or the cadence has not passed at that first check, the
-mount does not check again; a reload or remount is needed before it can sweep. A
-completed sweep re-anchors `<dsh home>/snapshot-cleanup-last-sweep.json`, so a
-restart cannot make it run early. The check runs in the background and never
-blocks the message or tool call that triggered it.
+or a tool call) sweeps the session directories that have been idle past the
+cutoff. There is no sweep cadence and no persisted timer: a host restart or a
+plugin remount checks again. If automatic cleanup is off at that first check, the
+mount does not check again; turn it on and reload or remount the plugin to sweep.
+The check runs in the background and never blocks the message or tool call that
+triggered it.
 
 ## Safety
 
