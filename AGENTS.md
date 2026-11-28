@@ -13,19 +13,17 @@
 - **Minimal**: avoid over-abstraction; keep the plugin light and maintainable.
 
 ## Layout at a glance
-- `src/index.ts` — host plugin: `/snapshot-auto-cleanup`, v1 routes, and the
-  checkpoint pipeline.
+- `src/index.ts` — host plugin: v1 routes, the checkpoint pipeline, and
+  automatic snapshot cleanup.
 - `src/rewind.ts` — pure planning: target resolution, surface range, candidate
   listing.
 - `src/snapshot.ts` — checkpoint store: dense manifests at message boundaries,
-  first-touch capture, per-file restore, retention/GC, whole-session cleanup.
+  first-touch capture, per-file restore, retention/GC, stale-session sweep.
 - `src/snapshot-format.ts` — durable format: naming, meta/checkpoint codecs,
   structural validation.
 - `src/snapshot-fs.ts` — filesystem primitives: atomic JSON, streaming byte
   compares, location pin, unsafe-target rejection.
-- `src/snapshot-cleanup.ts` — cleanup policy, config persistence, auto-sweep
-  throttle.
-- `src/locales.ts` — host i18n.
+- `src/snapshot-cleanup.ts` — cleanup policy and auto-sweep.
 - `src/client/` — client plugin: `/rewind` and `/undo` commands, ↶ button, mode
   popover, hidden-span computation.
 - `scripts/` — build, badge, host verification, session codec.

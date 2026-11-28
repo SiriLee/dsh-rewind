@@ -63,7 +63,7 @@ npm run verify:host    # end-to-end host verification (full check suite)
 - Store behavior (`snapshot.ts`) → `tests/checkpoint-store.test.ts` and
   `tests/checkpoint-restore.test.ts`, plus
   `tests/lifecycle-roundtrip.test.ts`; `scripts/verify-host.mjs` drives the
-  built plugin end to end (pre-step manifests, first touch, restore, clear).
+  built plugin end to end (pre-step manifests, first touch, restore).
 - Harness interaction → the compatibility suites
   (`compat-invariants` / `compat-interop` / `compat-gaps`) and
   `scripts/verify-host.mjs`.

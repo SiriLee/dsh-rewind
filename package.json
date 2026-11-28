@@ -85,7 +85,6 @@
     "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/dsh-client-ui-settings": ">=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/dsh-client-ui-slots": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-commands": ">=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/dsh-fs": ">=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/dsh-home-paths": ">=0.2.2-rc.1 <0.3.0-0",
     "@deepseek-ai/dsh-llm": ">=0.2.2-rc.1 <0.3.0-0",
@@ -119,9 +118,6 @@
       "optional": true
     },
     "@deepseek-ai/dsh-client-ui-slots": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-commands": {
       "optional": true
     },
     "@deepseek-ai/dsh-fs": {
@@ -170,7 +166,6 @@
     "@deepseek-ai/dsh-client-ui-settings": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-slots": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-command-compact": "0.2.3-alpha.3",
-    "@deepseek-ai/dsh-commands": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-compaction": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-compaction-basic": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-compaction-image-offload": "0.2.3-alpha.3",

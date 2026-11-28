@@ -15,11 +15,11 @@
 | Session format | `session.header.version` identifies the session format. | Written as `meta.sessionFormat`; a mismatch discards the new storage. |
 | User message id | `UserMessage.id` is stable and is assigned when the message is created (`createUserMessage`). | Checkpoint file key; a rewind resolves target seq → `user/message` event → `data.id` → checkpoint. |
 
-## Subsystem docs (`docs/subsystems/`)
+## Subsystem docs and package references
 
 - [session.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/session.md) — `Session` / `SessionStore` / event model (`Session.append`, `surfaceOp`, `sourceEventSeqs`)
 - [core.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/core.md) — `Agent` (`status`, `session`) and other core types
-- [commands.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/commands.md) — command registration (`ctx.commands.register`, `CommandInvocation`, `CommandResult`)
+- [ui-commands README](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-commands/README.md) — client command registration (`ctx.commandUi.register`, `CommandContribution`, `CommandUiContract`)
 - [tools.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/tools.md) — tool execution seam (`tools/pre-execute` / `tools/execute`, `ToolExecution`)
 - [session-query.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/session-query.md) — session query / `foldSurface` read-only interfaces
 - [token-meter.md](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/token-meter.md) — replay-aware token meter (`TokenMeter.measure`, surface pricing)
@@ -46,7 +46,7 @@ Also in the harness repo's `docs/`: `persistence-catalog.md` (full
 | `SessionEventMap`, `SurfaceOp` | [packages/core/session/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/types.ts) |
 | `Session.header.version` / `SESSION_FORMAT_VERSION` | [packages/core/session/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/types.ts) |
 | `createUserMessage`, `UserMessage.id`, `MessageSource` | [packages/llm/llm/src/message.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm/src/message.ts) |
-| `CommandDefinition`, `CommandInvocation` | [packages/interaction/commands/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/interaction/commands/src/index.ts) |
+| `CommandContribution`, `CommandUiContract` | [packages/client/ui-commands/src/client/contract.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-commands/src/client/contract.ts) |
 | `Agent` (`status` / `session`) | [packages/core/agent/src/runtime-types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent/src/runtime-types.ts) |
 | `agent/pre-step` waterfall, `step()` ordering | [packages/core/agent-loop/src/agent.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent-loop/src/agent.ts) |
 | `inbox.claim` batch shape | [packages/core/agent-loop/src/inbox.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent-loop/src/inbox.ts) |

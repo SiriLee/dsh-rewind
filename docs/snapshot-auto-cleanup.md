@@ -6,40 +6,18 @@ manifest per message under `checkpoints/`, shared content versions under
 `versions/`, and a `meta.json` marker. Together they are the session's
 **snapshots**.
 
-`/snapshot-auto-cleanup` helps you manage those snapshots — whether you want to
-reclaim disk space from old sessions or clear the **current** session so its
-rewind history starts fresh.
-
 ## What it does
 
 **Automatic cleanup** (off by default): the plugin can remember which sessions
-you've stopped using, and now and then remove their snapshot directories to keep
-disk usage down. It never touches your active session, and it never touches your
-conversation.
-
-**Manual**: even with automatic cleanup off, you can run the cleanup yourself —
-see [Commands](#commands) below.
-
-## Commands
-
-```
-/snapshot-auto-cleanup                       show the current settings
-/snapshot-auto-cleanup on|off                turn automatic cleanup on or off
-/snapshot-auto-cleanup max-age <days>        how many idle days before a session's snapshots are removed
-/snapshot-auto-cleanup run                   preview what the automatic cleanup would remove
-/snapshot-auto-cleanup run --apply           actually remove those snapshots
-/snapshot-auto-cleanup run --current         preview clearing this session's snapshots
-/snapshot-auto-cleanup run --current --apply actually clear this session's snapshots
-```
-
-`run` always starts as a preview; add `--apply` to make the change. `run` works
-whether or not automatic cleanup is on.
+you've stopped using, and remove their snapshot directories on the first session
+activity after the plugin mounts to keep disk usage down. It never touches your
+active session, and it never touches your conversation.
 
 ## Settings
 
 The auto-cleanup switch and the idle-day cutoff are this plugin entry's own
 configuration. View and edit them on the **Plugins** page, in this plugin's
-configuration card, or with the `/snapshot-auto-cleanup` command:
+configuration card:
 
 <img src="../assets/screenshots/plugin-setting.png" alt="Plugin configuration card: snapshot backups and auto cleanup" width="600">
 
@@ -48,12 +26,14 @@ configuration card, or with the `/snapshot-auto-cleanup` command:
 
 ## When automatic cleanup runs
 
-When it's enabled, automatic cleanup runs in the background at most **once per
-cadence** — one day by default (`autoSweepIntervalMs`) — and only after that gap
-has passed since the last cleanup. The clock is
-saved to `<dsh home>/snapshot-cleanup-last-sweep.json`, so restarting the host
-can't make it run early. To clean up right now instead of waiting, use
-`/snapshot-auto-cleanup run`.
+Automatic cleanup runs only when enabled. Each plugin mount (normally one host
+process) performs at most one check: the first session activity (a user message
+or a tool call) sweeps the session directories that have been idle past the
+cutoff. There is no sweep cadence and no persisted timer: a host restart or a
+plugin remount checks again. If automatic cleanup is off at that first check, the
+mount does not check again; turn it on and reload or remount the plugin to sweep.
+The check runs in the background and never blocks the message or tool call that
+triggered it.
 
 ## Safety
 
@@ -64,11 +44,6 @@ can't make it run early. To clean up right now instead of waiting, use
   never touched, and the plugin never rewrites or deletes your session history.
 - Automatic cleanup never removes your **active** session's snapshots — only
   sessions that have been idle past the cutoff.
-- `run --current` clears the current session's snapshot directory; if a turn is
-  currently running, the plugin pauses it first, then clears. This is one-way
-  for that session's file-rewind history: you can't rewind code to before the
-  clear, but your conversation stays intact, and the session starts recording
-  checkpoints from its current state.
 
 ## Retention cap (by design)
 
@@ -78,6 +53,4 @@ checkpoints references them and deleted once none does, so the on-disk cost
 follows the changes that actually happened. If you rewind or compact a lot in one
 long session, those 100 slots can be taken up by messages that are no longer
 reachable, so you may find you can't rewind as far back as you'd like. (Claude
-Code behaves the same way.) To get back to a clean state, run
-`/snapshot-auto-cleanup run --current --apply` to clear the current session and
-start fresh.
+Code behaves the same way.)

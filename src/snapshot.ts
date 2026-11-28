@@ -11,9 +11,8 @@
  *
  * All mutations run under a per-session promise lock. The newest 100 manifests
  * are retained; versions referenced by none of them are deleted after each new
- * checkpoint and on load. Old per-call snapshot layouts are never read: their
- * members are only counted by whole-session cleanup and removed with the
- * entire session directory.
+ * checkpoint and on load. Old per-call snapshot layouts are never read: the
+ * stale-session sweep removes their members with the entire session directory.
  *
  * @module dsh-rewind/snapshot
  */
@@ -36,7 +35,6 @@ import {
   safeSessionId,
   versionFileName,
   type Checkpoint,
-  type ClearSessionReport,
   type FileImpact,
   type FileState,
   type PlannedAction,
@@ -45,7 +43,6 @@ import {
   type SkippedPath,
 } from './snapshot-format.ts'
 import {
-  dirBytes,
   dirSizeAndLastActive,
   isEnoent,
   isUnsafeTarget,
@@ -59,7 +56,6 @@ export {
   CURRENT_STORE_VERSION,
   UnknownStoreVersionError,
   type Checkpoint,
-  type ClearSessionReport,
   type FileImpact,
   type FileState,
   type PlannedAction,
@@ -400,20 +396,6 @@ export class SnapshotStore {
     }
   }
 
-  /** Remove one session's entire directory and reset its in-memory state. */
-  async clearSession(sessionId: string, opts?: { readonly dryRun?: boolean }): Promise<ClearSessionReport> {
-    const dryRun = opts?.dryRun ?? false
-    return await this.withLock(sessionId, async (state) => {
-      const entries = await this.countCheckpoints(sessionId)
-      const bytes = await dirBytes(this.sessionDir(sessionId))
-      if (!dryRun) {
-        await rm(this.sessionDir(sessionId), { recursive: true, force: true })
-        this.resetState(state)
-      }
-      return { sessionId, entries, bytes, dryRun }
-    })
-  }
-
   /** Remove idle session directories, keeping the active one. */
   async pruneStale(opts: { readonly keepActiveId?: string; readonly maxAgeDays: number; readonly dryRun?: boolean }): Promise<PruneStaleReport> {
     const { keepActiveId, dryRun = false } = opts
@@ -459,24 +441,6 @@ export class SnapshotStore {
     }
     if (!dryRun) await this.forgetMissingSessions()
     return report()
-  }
-
-  /**
-   * Number of snapshots in one session directory for the clear report: current
-   * manifests plus legacy per-call entry JSONs (whole-session cleanup reports
-   * everything it removes). Legacy members are counted by name only; their
-   * contents are never read.
-   */
-  private async countCheckpoints(sessionId: string): Promise<number> {
-    let count = (await readdir(this.checkpointsDir(sessionId)).catch(() => [] as string[]))
-      .filter(name => name.endsWith('.json')).length
-    const legacyDirs = (await readdir(this.sessionDir(sessionId)).catch(() => [] as string[]))
-      .filter(name => /^\d+$/.test(name))
-    for (const name of legacyDirs) {
-      count += (await readdir(join(this.sessionDir(sessionId), name)).catch(() => [] as string[]))
-        .filter(file => file.endsWith('.json')).length
-    }
-    return count
   }
 
   /** Store directories for one session. */
@@ -899,7 +863,7 @@ export class SnapshotStore {
     return warnings
   }
 
-  /** Drop in-memory state after a clear or a removed directory. */
+  /** Drop in-memory state before a reload or after a removed directory. */
   private resetState(state: SessionState): void {
     state.loaded = false
     state.unavailable = undefined

@@ -2,30 +2,26 @@
 /**
  * Host-half verification: boots the built plugin (`lib/index.js`) on a real
  * cordis context with a real dsh-session, drives the checkpoint pipeline
- * (pre-step manifests + tools/execute first touches), the read-only API routes
- * and the `/snapshot-auto-cleanup` command end to end — no model, no UI. Files
- * are real files under a temporary directory, so restores are checked against
- * real content.
+ * (pre-step manifests + tools/execute first touches) and the read-only API
+ * routes end to end — no model, no UI. Files are real files under a temporary
+ * directory, so restores are checked against real content.
  *
  * Run: `npm run build && node scripts/verify-host.mjs`
  *
  * What it proves:
- *  1. the host registers only `/snapshot-auto-cleanup`;
- *  2. one dense checkpoint per user message is written at `agent/pre-step`;
- *  3. a `write` first touch records the pre-touch state before the body;
- *  4. preview and both-mode restore agree on the target manifest;
+ *  1. one dense checkpoint per user message is written at `agent/pre-step`;
+ *  2. a `write` first touch records the pre-touch state before the body;
+ *  3. preview and both-mode restore agree on the target manifest;
+ *  4. a running turn is cancelled and quiesced before the cut;
  *  5. a file created after the target is deleted;
- *  5b. a running turn is cancelled and quiesced before the cut;
  *  6. a target without a checkpoint performs only the conversation rewind and
  *     reports it;
  *  7. a newer store fails the file operation closed while the conversation
  *     rewind still works;
  *  8. an over-cap tracked file is skipped and reported, never overwritten;
- *  9. a path that becomes a symlink is skipped, never written through;
- * 10. `/snapshot-auto-cleanup run --current` clears the session directory.
+ *  9. a path that becomes a symlink is skipped, never written through.
  */
 import { Context } from '@deepseek-ai/cordis'
-import { CommandId } from '@deepseek-ai/dsh-commands'
 import { FileSystem, FsTargetKey, FsVersion } from '@deepseek-ai/dsh-fs'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { Session, SessionId } from '@deepseek-ai/dsh-session'
@@ -60,24 +56,13 @@ class FakeFs extends FileSystem {
   }
 }
 
-const commands = new Map()
 const agents = new Map()
 const routes = new Map()
 const fakeSettings = {
   configure() { return () => {} },
-  describe() { return [] },
-  update: async () => {},
-  mutate: async () => {},
 }
 
 const ctx = new Context()
-ctx.fiber.entry = { id: 'include:dsh-rewind-plugin' }
-ctx.provide('commands', {
-  register: definition => {
-    commands.set(definition.name, definition)
-    return () => { commands.delete(definition.name) }
-  },
-})
 ctx.provide('fs', new FakeFs(new Context()))
 ctx.provide('workingDirectory', { ensure: async () => wsDir })
 ctx.provide('agents', { get: id => agents.get(id) })
@@ -190,11 +175,7 @@ const check = (name, ok, detail) => {
   check('v1 health reports contract 1', status === 200 && result.ok === true && result.value.contract === 1, JSON.stringify(result))
 }
 
-// 1. commands
-check('only the cleanup command is registered', commands.size === 1
-  && typeof commands.get('snapshot-auto-cleanup')?.handler === 'function', JSON.stringify([...commands.keys()]))
-
-// 2-4. pre-step manifests, first-touch capture, preview and both-mode restore
+// 1-3. pre-step manifests, first-touch capture, preview and both-mode restore
 {
   const session = Session.create(SessionId('verify-main'))
   const first = await runUserStep(session, 'first')
@@ -228,7 +209,7 @@ check('only the cleanup command is registered', commands.size === 1
   check('target content restored', await readFile(file, 'utf8') === 'original', await readFile(file, 'utf8'))
 }
 
-// 4b. a running turn is cancelled and quiesced before the surface is cut
+// 4. a running turn is cancelled and quiesced before the surface is cut
 {
   const session = Session.create(SessionId('verify-running'))
   const first = await runUserStep(session, 'first')
@@ -325,20 +306,6 @@ if (process.platform !== 'win32') {
   check('symlink path is reported as skipped with a reason', both.ok === true
     && both.value.files.skipped.some(item => item.path === file), JSON.stringify(both))
   check('symlink target is untouched', await readFile(victim, 'utf8') === 'victim', await readFile(victim, 'utf8'))
-}
-
-// 10. current-session clear removes the whole directory
-{
-  const session = Session.create(SessionId('verify-clear'))
-  await runUserStep(session, 'first')
-  const agent = agentFor(session)
-  const dry = await commands.get('snapshot-auto-cleanup').handler({ commandId: CommandId('cid'), agent, rawInput: 'run --current', signal: aborted() })
-  check('clear dry-run reports a checkpoint', dry.kind === 'success' && /would clear/.test(dry.text), dry.text)
-  const applied = await commands.get('snapshot-auto-cleanup').handler({ commandId: CommandId('cid'), agent, rawInput: 'run --current --apply', signal: aborted() })
-  check('clear apply succeeds', applied.kind === 'success' && /Cleared/.test(applied.text), applied.text)
-  let gone = false
-  try { await (await import('node:fs/promises')).stat(join(snapRoot, session.id)) } catch { gone = true }
-  check('clear removed the session directory', gone, 'directory still exists')
 }
 
 console.log(failures === 0 ? 'verify-host: ok' : `verify-host: ${failures} failure(s)`)

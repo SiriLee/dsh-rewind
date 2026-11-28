@@ -63,27 +63,6 @@ export async function writeJsonAtomic(file: string, data: unknown, afterTempWrit
   await rename(tmp, file)
 }
 
-/** Recursive byte total of a directory tree (never follows symlinks). */
-export async function dirBytes(dir: string): Promise<number> {
-  let names: string[]
-  try {
-    names = await readdir(dir)
-  } catch {
-    return 0
-  }
-  let total = 0
-  for (const name of names) {
-    // Atomic-write leftovers are never store members.
-    if (name.endsWith('.tmp')) continue
-    const full = join(dir, name)
-    const st = await lstat(full).catch(() => undefined)
-    if (st === undefined) continue
-    if (st.isDirectory()) total += await dirBytes(full)
-    else if (st.isFile()) total += st.size
-  }
-  return total
-}
-
 /**
  * True when the path is not a single regular file: a symlink, a hard link
  * (`nlink > 1`), a directory, a FIFO or a device. None is ever written,

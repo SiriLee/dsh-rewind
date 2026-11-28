@@ -84,7 +84,6 @@ dsh plugin --profile <name> remove dsh-rewind-plugin
 
 # To also delete local data
 rm -rf <dsh home>/rewind-snapshots
-rm <dsh home>/snapshot-cleanup-last-sweep.json
 ```
 
 The plugin's configuration entries are stored in the current Profile's config file `cordis.patch.yml`. To clean up completely, delete the corresponding entries manually.

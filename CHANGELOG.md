@@ -10,6 +10,18 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.2.2-rc.1 <0.3.0-0`
 
+### 其他变更
+
+- **移除 `/snapshot-auto-cleanup` 命令及其手动清理入口。** 这是一条低频的手动触发渠道，却需要宿主侧的命令注册、参数解析、宿主文案和配置写入；移除后清理只保留自动路径，缩小宿主侧侵入面、减少维护面。需要调整清理行为时，直接在插件设置卡片或配置文件中修改开关与过期天数；要清理某个会话的快照，停止宿主后删除默认位于 `<dsh home>/rewind-snapshots/` 下的对应会话目录即可。（#104）@SiriLee
+- **移除自动清理的 24 小时节流配置与 `snapshot-cleanup-last-sweep.json` 状态文件。** 自动清理改为每次插件挂载后的第一次会话活动检查一次，并直接按失活天数清理，跨重启不再依赖磁盘计时；`autoSweepIntervalMs` 字段被移除（旧配置中的该字段会被忽略），旧的 `<dsh home>/snapshot-cleanup-last-sweep.json` 不再写入，可手动删除。（#104）@SiriLee
+
+---
+
+### Chores
+
+- **Remove the `/snapshot-auto-cleanup` command and its manual cleanup entry.** The command was a low-frequency manual trigger that required host-side command registration, argument parsing, localized messages and config writes; removing it leaves the automatic path as the only cleanup surface, narrowing the host-side footprint and reducing maintenance. To adjust cleanup, edit the switch and cutoff in the plugin settings card or profile config; to clear a specific session's snapshots, stop the host and delete that session's directory under the default `<dsh home>/rewind-snapshots/` store. (#104) @SiriLee
+- **Remove the automatic cleanup's 24-hour throttle config and its `snapshot-cleanup-last-sweep.json` state file.** Cleanup now runs once per plugin mount, on the first session activity, and sweeps directly by idle days, so restarts no longer depend on an on-disk timer. `autoSweepIntervalMs` is retired (an old config's value is ignored), the old `<dsh home>/snapshot-cleanup-last-sweep.json` is no longer written and can be deleted manually. (#104) @SiriLee
+
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.24.1...vNEXT
 
 ## [0.24.1] - 2026-11-24

@@ -130,16 +130,6 @@ export interface PruneStaleReport {
   readonly dryRun: boolean
 }
 
-/** Result of a whole-session clear. */
-export interface ClearSessionReport {
-  readonly sessionId: string
-  /** Snapshot count in the whole session directory (manifests + legacy entries). */
-  readonly entries: number
-  /** Bytes occupied by the session directory. */
-  readonly bytes: number
-  readonly dryRun: boolean
-}
-
 /** Sanitize a message id into a safe path segment. */
 export function safeFileId(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]/g, '_')

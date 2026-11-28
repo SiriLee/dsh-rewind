@@ -342,38 +342,3 @@ describe('fail-closed metadata', () => {
     await expect(stat(legacy)).resolves.toBeDefined()
   })
 })
-
-describe('clearSession', () => {
-  it('counts legacy per-call entries in the report without reading them', async () => {
-    const legacy = join(storeRoot, sessionId, '5')
-    await mkdir(legacy, { recursive: true })
-    await writeFile(join(legacy, 'a.json'), '{}', 'utf8')
-    await writeFile(join(legacy, 'b.json'), '{}', 'utf8')
-    await writeFile(join(legacy, 'c.before'), 'bytes', 'utf8')
-    const dry = await store.clearSession(sessionId, { dryRun: true })
-    expect(dry.entries).toBe(2)
-    expect(dry.bytes).toBeGreaterThan(0)
-  })
-
-  it('clears a newer store without loading or version-gating it', async () => {
-    const dir = join(storeRoot, sessionId)
-    await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'meta.json'), JSON.stringify({ store: 9, sessionFormat: 4 }), 'utf8')
-    await writeFile(join(dir, 'checkpoints'), 'not a directory', 'utf8')
-    const report = await store.clearSession(sessionId)
-    expect(report.dryRun).toBe(false)
-    expect(report.bytes).toBeGreaterThan(0)
-    await expect(stat(dir)).rejects.toThrow()
-  })
-
-  it('reports a dry run and removes the whole directory on apply', async () => {
-    await store.loadSession(view(['m1']))
-    await checkpoint(['m1'])
-    const dry = await store.clearSession(sessionId, { dryRun: true })
-    expect(dry).toMatchObject({ entries: 1, dryRun: true })
-    expect(dry.bytes).toBeGreaterThan(0)
-    expect(await store.clearSession(sessionId)).toMatchObject({ entries: 1, dryRun: false })
-    await expect(stat(join(storeRoot, sessionId))).rejects.toThrow()
-    await expect(store.restoreAfter(sessionId, 'm1')).rejects.toThrow(/not loaded/)
-  })
-})

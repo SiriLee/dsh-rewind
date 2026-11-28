@@ -1,8 +1,8 @@
 /**
- * dsh-rewind host half: the v1 engine routes, the `/snapshot-auto-cleanup`
- * command and the Claude-Code-style checkpoint store, composed as one dual-face
- * bundle row (the browser half, which carries the `/rewind` and `/undo`
- * commands, lives in `src/client/`).
+ * dsh-rewind host half: the v1 engine routes, the Claude-Code-style checkpoint
+ * store and the automatic snapshot cleanup, composed as one dual-face bundle
+ * row (the browser half, which carries the `/rewind` and `/undo` commands,
+ * lives in `src/client/`).
  *
  * Rewind mechanism: planning is pure (`src/rewind.ts`); execution appends a
  * marker `user/message` whose `surfaceOp` replaces the target and every surface
@@ -25,14 +25,12 @@
 
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import type { FileSystem } from '@deepseek-ai/dsh-fs'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
-import { preferredLocale, translate, type HostKey, type HostLocaleId } from './locales.ts'
 import { listRewindCandidates } from './rewind.ts'
 import {
   CONTRACT_VERSION,
@@ -40,29 +38,21 @@ import {
   RewindEngine,
   storeSessionOf,
   targetMessageIdOf,
-  waitForAgentIdle,
   type FilesCommit,
 } from './engine.ts'
-import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type ClearSessionReport, type PruneStaleReport, type RestoreOutcome } from './snapshot.ts'
+import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type RestoreOutcome } from './snapshot.ts'
 import {
-  AUTO_SWEEP_INTERVAL_MS,
   DEFAULT_CLEANUP_CONFIG,
-  parseCleanupCommand,
-  resolveCleanupStatePath,
   runAutoCleanupCheck,
-  saveLastSweepAt,
-  volatileCleanupStore,
   type CleanupConfig,
-  type CleanupConfigStore,
-  type CleanupConfigWriter,
   type CleanupSettings,
 } from './snapshot-cleanup.ts'
 
 export { SnapshotStore } from './snapshot.ts'
-export type { Checkpoint, ClearSessionReport, FileImpact, FileState, PruneStaleReport, RestoreOutcome, SkippedPath, StoreSession } from './snapshot.ts'
+export type { Checkpoint, FileImpact, FileState, PruneStaleReport, RestoreOutcome, SkippedPath, StoreSession } from './snapshot.ts'
 
 export const name = 'dsh-rewind'
-export const inject = ['commands', 'tools', 'settings']
+export const inject = ['tools', 'settings']
 
 /** The public engine contract's exact routes, below Connection's `/api` channel. */
 const CONTRACT_HEALTH_PATH = '/api/dsh-rewind/v1/health'
@@ -80,8 +70,6 @@ export interface RewindConfig {
   readonly dshHome?: string
   /** Per-file checkpoint cap in bytes; `0` disables the cap. Default {@link DEFAULT_MAX_FILE_BYTES}. */
   readonly maxFileBytes?: number
-  /** Automatic snapshot-sweep cadence in ms. Default {@link AUTO_SWEEP_INTERVAL_MS}. */
-  readonly autoSweepIntervalMs?: number
 }
 
 /** Who owns the action interface while a takeover claim is present. */
@@ -117,7 +105,6 @@ export const Config = z.object({
   snapshotDir: z.string().required(false),
   dshHome: z.string().required(false),
   maxFileBytes: z.number().step(1).min(0).default(DEFAULT_MAX_FILE_BYTES),
-  autoSweepIntervalMs: z.number().step(1).min(1).default(AUTO_SWEEP_INTERVAL_MS),
   uiOwner: z.union(['auto', 'self']).default(DEFAULT_UI_OWNER).volatile(),
   fileCheckpointingEnabled: z.boolean().default(DEFAULT_FILE_CHECKPOINTING_ENABLED).volatile(),
   autoCleanupEnabled: z.boolean().default(DEFAULT_CLEANUP_CONFIG.enabled).volatile(),
@@ -151,68 +138,6 @@ const TRACKED_TOOLS = new Set(['write', 'edit', 'apply_patch'])
 function isSubagentSession(session: Session): boolean {
   const header = session.header
   return header.origin === 'subagent' || (header.delegationDepth ?? 0) > 0
-}
-
-/**
- * Host-side locale the command output renders in. Refreshed from the durable
- * preference at mount — the command descriptions register once — and again
- * before each command renders (see `readHostLocale`); the neutral default holds
- * until a read succeeds.
- */
-let activeLocale: HostLocaleId = 'en'
-
-/** The profile entry dsh-client-locale keeps the browser preference in. */
-const LOCALE_ENTRY = 'locale'
-
-/** The preference field inside that entry's form. */
-const LOCALE_FIELD = 'preference'
-
-/**
- * Read the user's language preference through the settings service's descriptor
- * read. 0.1.7 keeps that preference in the `locale` entry's own Config rather
- * than in a registered section, and has no host-side locale service, so the
- * descriptor read is the same public route the settings UI and the client's own
- * locale runtime take.
- *
- * `redactSecrets` is requested because the descriptors span every entry. Every
- * failure — a settings service without `describe`, a mount without the locale
- * entry, a throwing read — degrades to the neutral default instead of erroring.
- *
- * @param ctx - context carrying the settings service.
- * @returns the locale this plugin's host copy renders in.
- */
-function readHostLocale(ctx: Context): HostLocaleId {
-  try {
-    const row = ctx.settings.describe({ redactSecrets: true })
-      .find(entry => entry.ns === LOCALE_ENTRY)
-    return preferredLocale((row?.value as Record<string, unknown> | undefined)?.[LOCALE_FIELD])
-  } catch {
-    return 'en'
-  }
-}
-
-/**
- * The cleanup-policy store, mounted from this plugin's resolved config plus the
- * Loader entry that owns it. `undefined` when either is absent (an entry-less
- * mount has nowhere to write), which makes the cleanup command and auto-sweep
- * fail closed (delete nothing) rather than guess.
- */
-let cleanupStore: CleanupConfigStore | undefined
-
-/** Render one host dictionary key in the active locale. */
-function t(key: HostKey, params?: Record<string, string | number>): string {
-  return translate(activeLocale, key, params)
-}
-
-/**
- * Report one command name this plugin could not register, without failing the
- * plugin. The host logs stay English, like every other line here.
- * @param ctx - host context carrying the logger.
- * @param name - the command name that could not be registered.
- * @param error - the error the registry raised (usually a duplicate name).
- */
-function warnCommandUnavailable(ctx: Context, name: string, error: unknown): void {
-  ctx.logger.warn(`[dsh-rewind] command "${name}" was not registered: ${error instanceof Error ? error.message : String(error)}`)
 }
 
 /**
@@ -618,33 +543,28 @@ async function syncCommittedFiles(
   })
 }
 
-/** Whether THIS MOUNT already ran its one-shot auto-cleanup check. */
+/** Whether THIS MOUNT already ran its auto-cleanup check. */
 let autoSweepChecked = false
 
 /**
- * One-shot lazy auto-cleanup gate. The FIRST session activity of a mount (a
- * user message or a tool result) performs a single check: it reads the policy
- * and the persisted last-sweep time and, only when enabled AND the configured
- * cadence has elapsed, runs the sweep and re-anchors the window on disk. After
- * that one check the mount stops considering auto-cleanup (a mount reads the
- * policy at most once), while the cadence survives a restart because the
- * last-sweep time is persisted rather than kept in memory. Runs in the
- * background (voided by callers) and NEVER rejects: an invalid config
- * fail-closes (deletes nothing) and logs, and a prune failure logs — neither
- * blocks the activity that triggered it. The active `sessionId` is the one
- * directory that must never be pruned.
+ * Lazy auto-cleanup gate. The first session activity of a mount (a user
+ * message or a tool call) checks the live policy and, when enabled, runs the
+ * sweep. After that the mount does not check again; a restart or remount
+ * resets the gate. Runs in the background (voided by callers) and NEVER
+ * rejects: an unavailable config fail-closes (deletes nothing) and logs, and a
+ * prune failure logs — neither blocks the activity that triggered it. The
+ * active `sessionId` is the one directory that must never be pruned.
  *
  * The gate is re-armed by every `apply` (see the reset there), so a live
  * disable → enable round trip checks again instead of inheriting the previous
  * mount's "already checked" flag.
- * @param signal - the mount's lifecycle signal; an aborted mount writes nothing.
+ * @param signal - the mount's lifecycle signal; an aborted mount prunes nothing.
  */
 async function maybeRunAutoCleanup(
   ctx: Context,
   store: SnapshotStore,
   sessionId: string | undefined,
-  dshHome: string | undefined,
-  sweepIntervalMs: number | undefined,
+  config: Config | undefined,
   signal: AbortSignal | undefined,
 ): Promise<void> {
   if (autoSweepChecked || signal?.aborted === true) return
@@ -652,10 +572,8 @@ async function maybeRunAutoCleanup(
   try {
     await runAutoCleanupCheck({
       pruner: store,
-      readConfig: () => readCleanupPolicy(),
-      statePath: resolveCleanupStatePath(dshHome),
+      readConfig: () => readCleanupPolicy(config),
       log: msg => ctx.logger.warn(msg),
-      ...(sweepIntervalMs === undefined ? {} : { intervalMs: sweepIntervalMs }),
       ...(signal === undefined ? {} : { signal }),
     }, sessionId)
   } catch (error) {
@@ -671,194 +589,29 @@ async function maybeRunAutoCleanup(
 }
 
 /**
- * Read the resolved cleanup policy from the config-backed store. Without a
- * resolved config (a mount without the Loader, so nowhere to write) the read
- * fails closed: an error, deleting nothing.
+ * Read the resolved cleanup policy from this mount's live config. Without a
+ * resolved config the read fails closed: an error, deleting nothing.
  */
-async function readCleanupPolicy(): Promise<{ ok: true; config: CleanupConfig } | { ok: false; error: string }> {
-  if (cleanupStore === undefined) {
-    return { ok: false, error: 'cleanup policy unavailable; snapshot cleanup policy cannot be read' }
+async function readCleanupPolicy(
+  config: Config | undefined,
+): Promise<{ ok: true; config: CleanupConfig } | { ok: false; error: string }> {
+  if (config === undefined) {
+    return { ok: false, error: 'snapshot cleanup policy unavailable' }
   }
-  return { ok: true, config: cleanupStore.load() }
-}
-
-/** Persist a validated cleanup policy through the config-backed store. */
-async function writeCleanupPolicy(next: CleanupConfig): Promise<void> {
-  if (cleanupStore === undefined) throw new Error('cleanup policy unavailable; snapshot cleanup policy cannot be written')
-  await cleanupStore.save(next)
-}
-
-/** Render a {@link PruneStaleReport} for the `run` sub-command (dry vs apply). */
-function formatCleanupReport(report: PruneStaleReport): string {
-  const key: HostKey = report.dryRun ? 'cleanup.runDry' : 'cleanup.runApply'
-  const text = t(key, {
-    deleted: report.deleted,
-    freed: report.freedBytes,
-    kept: report.kept,
-    remaining: report.remainingBytes,
-  })
-  return report.skippedActive > 0 ? `${text}\n${t('cleanup.skipped', { skipped: report.skippedActive })}` : text
-}
-
-/**
- * Handle one `/snapshot-auto-cleanup` invocation: view or configure the
- * persistent cleanup policy, or run the sweep now. All writes go through the
- * validated save, so the config file is never left invalid; a read of an
- * invalid file fail-closes the sweep (and reports on `status`/`run`).
- */
-async function handleSnapshotCleanup(
-  store: SnapshotStore,
-  invocation: CommandInvocation,
-  dshHome: string | undefined,
-): Promise<CommandResult> {
-  const parsed = parseCleanupCommand(invocation.rawInput)
-  if ('error' in parsed) return { kind: 'error', text: t('cleanup.usage') }
-  switch (parsed.action) {
-    case 'status': {
-      const loaded = await readCleanupPolicy()
-      if (!loaded.ok) return { kind: 'error', text: t('cleanup.cfgInvalid', { detail: loaded.error }) }
-      return {
-        kind: 'success',
-        text: t('cleanup.status', {
-          state: t(loaded.config.enabled ? 'cleanup.enabled' : 'cleanup.disabled'),
-          days: loaded.config.maxAgeDays,
-        }),
-      }
-    }
-    case 'on':
-    case 'off': {
-      const loaded = await readCleanupPolicy()
-      const next: CleanupConfig = { ...(loaded.ok ? loaded.config : DEFAULT_CLEANUP_CONFIG), enabled: parsed.action === 'on' }
-      try {
-        await writeCleanupPolicy(next)
-      } catch (error) {
-        return { kind: 'error', text: t('cleanup.saveFailed', { detail: error instanceof Error ? error.message : String(error) }) }
-      }
-      return { kind: 'success', text: t(parsed.action === 'on' ? 'cleanup.onOk' : 'cleanup.offOk') }
-    }
-    case 'max-age': {
-      const loaded = await readCleanupPolicy()
-      const next: CleanupConfig = { ...(loaded.ok ? loaded.config : DEFAULT_CLEANUP_CONFIG), maxAgeDays: parsed.value! }
-      try {
-        await writeCleanupPolicy(next)
-      } catch (error) {
-        return { kind: 'error', text: t('cleanup.saveFailed', { detail: error instanceof Error ? error.message : String(error) }) }
-      }
-      return { kind: 'success', text: t('cleanup.maxAgeOk', { days: parsed.value! }) }
-    }
-    case 'run': {
-      const apply = parsed.apply
-      // `--current` re-targets the manual action to the ACTIVE session's
-      // snapshots (the "clear this session now" path); without it, `run` keeps
-      // its age-based stale-session sweep semantics.
-      if (parsed.target === 'current') {
-        return handleClearCurrent(store, invocation, apply)
-      }
-      const loaded = await readCleanupPolicy()
-      if (!loaded.ok) return { kind: 'error', text: t('cleanup.cfgInvalid', { detail: loaded.error }) }
-      try {
-        const report = await store.pruneStale({
-          keepActiveId: invocation.agent.session.id,
-          maxAgeDays: loaded.config.maxAgeDays,
-          dryRun: !apply,
-        })
-        // A real (non dry-run) sweep also re-anchors the 24h window, so the
-        // automatic sweep does not immediately re-run after a manual one.
-        if (!report.dryRun) await saveLastSweepAt(resolveCleanupStatePath(dshHome), Date.now())
-        return { kind: 'success', text: formatCleanupReport(report) }
-      } catch (error) {
-        return { kind: 'error', text: t('cleanup.runFailed', { detail: error instanceof Error ? error.message : String(error) }) }
-      }
-    }
+  return {
+    ok: true,
+    config: {
+      enabled: config.autoCleanupEnabled.get() ?? DEFAULT_CLEANUP_CONFIG.enabled,
+      maxAgeDays: config.autoCleanupMaxAgeDays.get() ?? DEFAULT_CLEANUP_CONFIG.maxAgeDays,
+    },
   }
 }
 
-/** Render a {@link ClearSessionReport} for the current-session clear (dry vs apply). */
-function formatClearReport(report: ClearSessionReport): string {
-  const key: HostKey = report.dryRun ? 'cleanup.clearDry' : 'cleanup.clearApply'
-  return t(key, {
-    entries: report.entries,
-    bytes: report.bytes,
-  })
-}
-
 /**
- * Handle the `run --current` manual clear of the ACTIVE session. Without
- * `--apply` it is a dry-run preview (disk and memory untouched); with it, the
- * session's entire checkpoint directory is deleted and the in-memory state is
- * reset, so the next admitted step starts from an empty tracked set.
+ * Mount the checkpoint pipeline and the automatic cleanup trigger: dense
+ * manifests at `agent/pre-step` and first-touch rows at `tools/execute`.
  *
- * The `--apply` mutation must only run once the session is STOPPED: a running
- * turn (the LLM thinking/outputting/editing, actively driving write tools)
- * would otherwise let a concurrent first-touch write interleave with this
- * directory `rm`. The clear ACTIVELY pauses the running turn — cancel it and
- * wait for quiescence — before clearing; if it cannot stop, it errors
- * (`cleanup.clearActive`) and never clears, so the plugin is never left
- * corrupted. `agent.status` reads `idle` during a maintenance phase, so a mere
- * status read is not enough — the `whenIdle` race is required.
- *
- * Clearing is an explicit abandonment of this session's checkpoint archive.
- * The memory reset is part of `clearSession`; it is what keeps the next
- * checkpoint and restore correct afterwards.
- */
-async function handleClearCurrent(
-  store: SnapshotStore,
-  invocation: CommandInvocation,
-  apply: boolean,
-): Promise<CommandResult> {
-  const { agent } = invocation
-  const sessionId = agent.session.id
-  // Only the apply (mutation) path needs quiescence: a dry-run is a pure read.
-  if (apply) {
-    if (agent.status !== 'idle') {
-      agent.cancel({ kind: 'user' }, { keepInbox: true })
-      const stopped = await waitForAgentIdle(agent, invocation.signal)
-      if (!stopped) {
-        return { kind: 'error', text: t('cleanup.clearActive', { sessionId }) }
-      }
-    }
-    if (invocation.signal.aborted) {
-      return { kind: 'error', text: t('cleanup.clearCancelled') }
-    }
-  }
-  try {
-    const report = await store.clearSession(sessionId, { dryRun: !apply })
-    return { kind: 'success', text: formatClearReport(report) }
-  } catch (error) {
-    return { kind: 'error', text: t('cleanup.clearFailed', { detail: error instanceof Error ? error.message : String(error), sessionId }) }
-  }
-}
-
-
-/** The Loader's nested-include id prefix, between this fiber and its profile row. */
-const INCLUDE_ENTRY_PREFIX = 'include:'
-
-/** This fiber's own Loader entry id, when the mount has one (a bare `apply` does not). */
-function rewindConfigKey(ctx: Context): string | undefined {
-  return (ctx as { fiber?: { entry?: { id?: string } } }).fiber?.entry?.id
-}
-
-/**
- * The settings entry id this plugin's configuration is addressed by: the PROFILE
- * ROW id from the bundle's patch, not this fiber's nested include id. The loader
- * mounts a bundle's rows under an `include:` scope, so the fiber id carries that
- * prefix while the configuration editor keys entries and profile patches by the
- * bare row id.
- * @param entryId - this fiber's Loader entry id, when it has one.
- * @returns the configuration key, or undefined without an entry.
- */
-export function profileEntryKey(entryId: string | undefined): string | undefined {
-  if (entryId === undefined) return undefined
-  return entryId.startsWith(INCLUDE_ENTRY_PREFIX) ? entryId.slice(INCLUDE_ENTRY_PREFIX.length) : entryId
-}
-
-
-/**
- * Register `/snapshot-auto-cleanup` and the checkpoint pipeline: dense manifests
- * at `agent/pre-step` and first-touch rows at `tools/execute`.
- *
- * The cleanup command is fs-independent and registers immediately. The
- * checkpoint pipeline mounts through a dynamic
+ * The checkpoint pipeline mounts through a dynamic
  * `ctx.inject(['fs', 'workingDirectory'])`:
  * it takes effect whenever those services become available and never fails the
  * plugin's load in a deployment without them (without fs, no checkpoints are
@@ -872,19 +625,14 @@ export function profileEntryKey(entryId: string | undefined): string | undefined
  * and a denied call never dispatches — so approved calls are still captured,
  * denied calls record nothing.
  *
- * @param ctx - context carrying `commands`, `tools`, and an optional `fs`.
+ * @param ctx - context carrying `tools` and an optional `fs`.
  * @param config - resolved plugin config: the store options (`snapshotDir`,
  *  `dshHome`, `maxFileBytes`) plus the live policy
  *  (`fileCheckpointingEnabled`, cleanup `enabled`/`maxAgeDays`).
  */
 export function apply(ctx: Context, config?: Config): void {
-  // Fresh per-mount host state: these live at module scope because module-level
-  // helpers read them without a ctx thread, and a fired one-shot sweep gate or
-  // the previous mount's policy store would otherwise survive a live
-  // disable → enable round trip. The locale is re-read here rather than reset,
-  // so the command descriptions registered below carry the user's language.
-  activeLocale = readHostLocale(ctx)
-  cleanupStore = undefined
+  // Fresh per-mount host state: a fired sweep gate would otherwise
+  // survive a live disable → enable round trip.
   autoSweepChecked = false
   // Cancels this mount's in-flight background work when the fiber disposes: the
   // live plugin manager can unload the plugin at any moment, and neither async
@@ -902,25 +650,8 @@ export function apply(ctx: Context, config?: Config): void {
     dshHome,
     maxFileBytes: config?.maxFileBytes,
   })
-  // The cleanup policy reads the config's live references, so a settings write
-  // is visible here without a remount; writes go through the settings service's
-  // entry API, which is the only owner of the document and addresses entries by
-  // their PROFILE ROW id (`dsh-rewind-plugin`), not by this fiber's nested
-  // include id (`include:dsh-rewind-plugin`). `settings` is a declared inject,
-  // so the service is reachable as `ctx.settings`; without a resolved config or
-  // a Loader entry there is nowhere to write, and the policy stays fail-closed
-  // (reads report "unavailable", a sweep deletes nothing).
-  const configKey = profileEntryKey(rewindConfigKey(ctx))
-  if (config !== undefined && configKey !== undefined) {
-    const writer: CleanupConfigWriter = {
-      entryId: configKey,
-      update: (id, patch) => ctx.settings.update(id, patch),
-      clear: (id, fields) => ctx.settings.mutate(id, fields.map(field => ({ op: 'unset' as const, path: [field] }))),
-    }
-    cleanupStore = volatileCleanupStore(config, writer)
-  }
-  // Host-internal engine: one commit per session, shared by the command and the
-  // public contract; the live checkpoint policy is read per operation.
+  // Host-internal engine: one commit per session, shared by the public
+  // contract; the live checkpoint policy is read per operation.
   const engine = new RewindEngine({
     store,
     checkpointingEnabled: () => isFileCheckpointingEnabled(config),
@@ -931,33 +662,6 @@ export function apply(ctx: Context, config?: Config): void {
   // Undefined until the service mounts (or in fs-less deployments): the sync
   // then degrades to a no-op and the pre-existing stale-error fallback stays.
   let fsService: FileSystem | undefined
-
-  ctx.effect(function* () {
-    /**
-     * Refresh the host language, then run the handler: a command result is the
-     * surface the user reads, and the preference can change without a remount.
-     */
-    const withHostLocale = (
-      handler: (invocation: CommandInvocation) => Promise<CommandResult>,
-    ): ((invocation: CommandInvocation) => Promise<CommandResult>) =>
-      (invocation) => {
-        activeLocale = readHostLocale(ctx)
-        return handler(invocation)
-      }
-    // Each registration is isolated so a name another plugin owns costs only
-    // that name (issue #49). Cordis rolls a failed effect back, so one
-    // unguarded throw would also take the checkpoint pipeline below down.
-    try {
-      yield ctx.commands.register({
-        name: 'snapshot-auto-cleanup',
-        description: t('cleanup.description'),
-        input: { hint: t('cleanup.inputHint') },
-        handler: withHostLocale(invocation => handleSnapshotCleanup(store, invocation, dshHome)),
-      })
-    } catch (error) {
-      warnCommandUnavailable(ctx, 'snapshot-auto-cleanup', error)
-    }
-  }, 'dsh-rewind command')
 
   // Load the session's checkpoint store before queued work runs. This is where
   // the store reconciles meta, drops orphans/corrupt manifests, retains the
@@ -989,7 +693,7 @@ export function apply(ctx: Context, config?: Config): void {
     if (isSubagentSession(session)) return decision
     // Subagents returned above; only a real session may claim the sweep's
     // active-session exemption.
-    void maybeRunAutoCleanup(ctx, store, session.id, dshHome, config?.autoSweepIntervalMs, lifecycle.signal)
+    void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal)
     try {
       if (!isFileCheckpointingEnabled(config)) {
         // The off period is a coverage gap: the previous message's manifest
@@ -1038,7 +742,7 @@ export function apply(ctx: Context, config?: Config): void {
         ctx.logger.error(`[dsh-rewind] route registration failed for ${path}: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
-    // The public engine contract. It is the same code path the command drives.
+    // The public engine contract.
     const contract = createContractHandlers({
       engine,
       agents: agentsOf,
@@ -1058,15 +762,15 @@ export function apply(ctx: Context, config?: Config): void {
     // Expose the fs service to the v1 commit route (restore observation sync).
     // Undefined before the service mounts: the sync then degrades to a no-op.
     fsService = fs
-    // The scope disposes with either service: drop the captured reference so the
-    // command path can never hand a released instance to the observation sync.
+    // The scope disposes with either service: drop the captured reference so a
+    // route can never hand a released instance to the observation sync.
     scope.effect(() => () => { fsService = undefined }, 'dsh-rewind fs capture')
 
     scope.on('tools/execute', async (exec: ToolExecution, next): Promise<ToolExecutionResult> => {
       if (lifecycle.signal.aborted) return next()
       const session = exec.agent?.session
       if (session !== undefined && !isSubagentSession(session)) {
-        void maybeRunAutoCleanup(ctx, store, session.id, dshHome, config?.autoSweepIntervalMs, lifecycle.signal)
+        void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal)
       }
       try {
         if (!isFileCheckpointingEnabled(config)) {
