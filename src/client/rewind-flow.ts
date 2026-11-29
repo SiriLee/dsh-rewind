@@ -16,7 +16,6 @@
  */
 
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { RewindKey } from './locales.ts'
 import { commitOverApi, previewOverApi } from './host-api.ts'
 import { imageRefsOf, type ImageBlockLike, type MessageImageRef } from './hidden.ts'
 import { rewindLog } from './log.ts'

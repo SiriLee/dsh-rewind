@@ -37,7 +37,6 @@ import {
   ensureStoreSession,
   RewindEngine,
   storeSessionOf,
-  targetMessageIdOf,
   type FilesCommit,
 } from './engine.ts'
 import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type RestoreOutcome } from './snapshot.ts'

@@ -14,18 +14,12 @@
 
 import { SettingsFormModel, settingsNumberField, SettingsForm, SettingsValueField, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsFieldState, SettingsFormActions, SettingsFormLabels, SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, LocaleNamespaceMap, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { RewindKey } from './locales.ts'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+// Type-only: loads the `rewind` namespace augmentation from ./locales.ts.
+import type {} from './locales.ts'
 // Type-only: supplies the `plugins.bundle.config` slot declaration this card's
 // props are composed from (the same import the official bundle pages use).
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-
-declare module '@deepseek-ai/dsh-client-ui-slots' {
-  interface LocaleNamespaceMap {
-    /** The card reads the plugin's own `rewind` dictionary (see `./locales.ts`). */
-    rewind: RewindKey
-  }
-}
 
 /**
  * The dictionary namespace the card's copy comes from: the `rewind` namespace
@@ -267,4 +261,3 @@ export interface SettingsCardFace extends SettingsFormActions {
     readonly settingsCard: SettingsCardStore
   }
 }
-
