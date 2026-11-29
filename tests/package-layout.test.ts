@@ -9,6 +9,9 @@
  *  - `devDependencies` never carry machine-local paths;
  *  - metadata that installers and the DSH registry read (main/types/dsh
  *    bundle patch/peer range) stays intact.
+ *
+ * The two prebuilt-artifact checks need `lib/`. A clean checkout has none, so
+ * they skip there; `npm run check` builds before running this suite.
  */
 import { access, readdir, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -18,6 +21,7 @@ import { describe, expect, it } from 'vitest'
 // fileURLToPath: `URL.pathname` keeps a leading `/` on Windows (`/E:/...`),
 // which `join` turns into a bogus `E:\E:\...` root.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const hasPrebuiltLib = await access(join(root, 'lib/index.js')).then(() => true, () => false)
 const pkg: {
   name: string
   private?: boolean
@@ -113,7 +117,7 @@ describe('package layout', () => {
     expect(pkg.peerDependencies?.['@deepseek-ai/cordis']).toBeDefined()
   })
 
-  it('keeps the host bundle external-clean (no relative or bare imports)', async () => {
+  it.skipIf(!hasPrebuiltLib)('keeps the host bundle external-clean (no relative or bare imports)', async () => {
     const specifiers = await hostImports()
     expect(specifiers.length).toBeGreaterThan(0)
     for (const specifier of specifiers) {
@@ -122,7 +126,7 @@ describe('package layout', () => {
     }
   })
 
-  it('ships prebuilt artifacts behind every export and dsh reference', async () => {
+  it.skipIf(!hasPrebuiltLib)('ships prebuilt artifacts behind every export and dsh reference', async () => {
     await exists(join(root, 'lib/index.js'))
     await exists(join(root, 'lib/client.js'))
     await exists(join(root, 'lib/types/index.d.ts'))
