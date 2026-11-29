@@ -64,10 +64,13 @@ function fakeSession(): SessionFace {
 }
 
 /** Put a composer element in the DOM and return its current draft text. */
-function composer(): HTMLElement {
+function composer(sessionId = 's1'): HTMLElement {
+  const conversation = document.createElement('div')
+  conversation.setAttribute('data-conversation-session', sessionId)
   const element = document.createElement('div')
   element.setAttribute('data-composer-input', '')
-  document.body.append(element)
+  conversation.append(element)
+  document.body.append(conversation)
   return element
 }
 
@@ -142,6 +145,15 @@ describe('runRewindAndFill', () => {
     const setText = vi.fn(() => true)
     await run({ setComposerText: setText })
     expect(setText).not.toHaveBeenCalled()
+  })
+
+  it('ignores another session draft when the target composer is empty', async () => {
+    composer('other').textContent = 'draft in another session'
+    composer('s1')
+    stubContract({})
+    const setText = vi.fn(() => true)
+    await run({ setComposerText: setText })
+    expect(setText).toHaveBeenCalledWith('s1', TEXT)
   })
 
   it('does not refill after the user switched sessions', async () => {

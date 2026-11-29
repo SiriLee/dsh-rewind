@@ -72,7 +72,7 @@ export async function retractPending(
     }
   }
   // Empty-composer guard: never clobber a draft the user is already editing.
-  if (text !== null && text !== '' && composerText().trim() === '') {
+  if (text !== null && text !== '' && composerText(session.sessionId).trim() === '') {
     setComposerText(session.sessionId, text)
   }
 }

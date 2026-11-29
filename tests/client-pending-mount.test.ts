@@ -156,9 +156,12 @@ function depsFor(session: SessionFace, takeover = takeoverStore()) {
 
 /** An empty composer, so the retract refill's empty-draft guard passes. */
 function composer(): void {
+  const conversation = document.createElement('div')
+  conversation.setAttribute('data-conversation-session', 's1')
   const editable = document.createElement('div')
   editable.setAttribute('data-composer-input', '')
-  document.body.append(editable)
+  conversation.append(editable)
+  document.body.append(conversation)
 }
 
 /** Render the bridge for one session and return its container + root. */

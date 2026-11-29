@@ -29,6 +29,9 @@ import { CLASS } from './styles.ts'
  */
 const COMPOSER_EDITABLE_SELECTOR = '[data-composer-input]'
 
+/** The conversation root DSH marks with the session it renders. */
+const CONVERSATION_SESSION_SELECTOR = '[data-conversation-session]'
+
 /**
  * The session input facade's write face (structural, so the plugin
  * never imports the conversation UI package). `setDraft` replaces the whole
@@ -54,8 +57,8 @@ interface ComposerDraftWriter {
  * unavailable (non-Chromium only); best-effort. This is the DOM fallback of
  * the composer write (the primary channel is the `setDraft` facade).
  */
-function fillComposerEditable(text: string): boolean {
-  const editable = document.querySelector<HTMLElement>(COMPOSER_EDITABLE_SELECTOR)
+function fillComposerEditable(text: string, sessionId: string): boolean {
+  const editable = composerSurface(sessionId)
   if (editable === null) return false
   editable.focus()
   const selection = document.getSelection()
@@ -83,9 +86,11 @@ function fillComposerEditable(text: string): boolean {
  * last-resort and by `runRewindAndFill` to put the withdrawn target message
  * back into the composer after a rewind. Best-effort — no composer match means
  * false, never a throw.
+ * @param text - the draft text to write.
+ * @param sessionId - the session whose composer to target.
  */
-export function fillComposer(text: string): boolean {
-  return fillComposerEditable(text)
+export function fillComposer(text: string, sessionId: string): boolean {
+  return fillComposerEditable(text, sessionId)
 }
 
 /**
@@ -95,9 +100,10 @@ export function fillComposer(text: string): boolean {
  * restores the text. Never throws.
  * @param text - the withdrawn target message text.
  * @param facade - the session input draft writer, when reachable.
+ * @param sessionId - the session whose composer the DOM fallback targets.
  * @returns whether a channel applied the text.
  */
-export function writeComposer(text: string, facade: ComposerDraftWriter | undefined): boolean {
+export function writeComposer(text: string, facade: ComposerDraftWriter | undefined, sessionId: string): boolean {
   if (facade !== undefined) {
     try {
       facade.setDraft(text)
@@ -112,7 +118,7 @@ export function writeComposer(text: string, facade: ComposerDraftWriter | undefi
       // Fall through to the DOM channel (the facade must never kill the refill).
     }
   }
-  return fillComposer(text)
+  return fillComposer(text, sessionId)
 }
 
 /** One withdrawable image block, read from the preview's opaque attachments. */
@@ -146,24 +152,24 @@ export async function runRewindAndFill(
   const preview = await previewOverApi(session.sessionId, seq)
   if (preview === null) {
     rewindLog.warn('refill', `preview request timed out for @${seq}; no rewind`)
-    showHint(textOfFailure('internal'))
+    showHint(session.sessionId, textOfFailure('internal'))
     return
   }
   if (preview.kind === 'error') {
     rewindLog.warn('refill', `preview rejected @${seq}: ${preview.code}`, preview.message)
-    showHint(textOfFailure(preview.code))
+    showHint(session.sessionId, textOfFailure(preview.code))
     return
   }
   const withdraw = preview.value.withdraw
   const result = await commitOverApi(session.sessionId, seq, preview.value.headSeq, mode)
   if (result === null) {
     rewindLog.warn('refill', `commit request timed out for @${seq}`)
-    showHint(textOfFailure('internal'))
+    showHint(session.sessionId, textOfFailure('internal'))
     return
   }
   if (result.kind === 'error') {
     rewindLog.warn('refill', `commit rejected @${seq}: ${result.code}`, result.message)
-    showHint(textOfFailure(result.code))
+    showHint(session.sessionId, textOfFailure(result.code))
     return
   }
   if (result.value.files?.applied === false) {
@@ -187,7 +193,7 @@ export async function runRewindAndFill(
   if (withdraw.text === '') return
   // Empty-composer guard (Claude Code parity): never clobber a draft the user
   // is already editing.
-  if (composerText().trim() !== '') return
+  if (composerText(session.sessionId).trim() !== '') return
   try {
     setComposerText(session.sessionId, withdraw.text)
   } catch (error) {
@@ -198,15 +204,22 @@ export async function runRewindAndFill(
 /**
  * The composer's text-holding element: the Lexical `contenteditable`
  * div `[data-composer-input]` (the facade `setDraft` is preferred in
- * `writeComposer`; this DOM path is the fallback).
+ * `writeComposer`; this DOM path is the fallback). Scoped to the conversation
+ * root DSH marks with `data-conversation-session`, so another mounted view's
+ * composer can never be read or written.
+ * @param sessionId - the session whose composer to find.
  */
-function composerSurface(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(COMPOSER_EDITABLE_SELECTOR)
+export function composerSurface(sessionId: string): HTMLElement | null {
+  for (const surface of document.querySelectorAll<HTMLElement>(COMPOSER_EDITABLE_SELECTOR)) {
+    const owner = surface.closest<HTMLElement>(CONVERSATION_SESSION_SELECTOR)
+    if (owner?.dataset.conversationSession === sessionId) return surface
+  }
+  return null
 }
 
 /** Transient status toast above the composer (rewind-failure notification). */
-function showHint(text: string): void {
-  const surface = composerSurface()
+function showHint(sessionId: string, text: string): void {
+  const surface = composerSurface(sessionId)
   const hint = document.createElement('div')
   hint.className = CLASS.guardHint
   hint.setAttribute('role', 'status')
@@ -222,10 +235,11 @@ function showHint(text: string): void {
 }
 
 /** The current composer draft: the contenteditable `textContent`.
- * Empty when the composer is absent. Exported as a test seam (the
- * empty-composer guard in `runRewindAndFill`). */
-export function composerText(): string {
-  const surface = composerSurface()
+ * Empty when this session's composer is absent. Exported as a test seam (the
+ * empty-composer guard in `runRewindAndFill`).
+ * @param sessionId - the session whose composer to read. */
+export function composerText(sessionId: string): string {
+  const surface = composerSurface(sessionId)
   if (surface === null) return ''
   return surface.textContent ?? ''
 }

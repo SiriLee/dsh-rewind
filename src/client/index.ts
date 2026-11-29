@@ -34,7 +34,7 @@ import { installChatViewVisibility } from './visibility.ts'
 import { installRowAction, type RowAction, type SlotLedger } from './mount.tsx'
 import { rewindActionRenderer } from './action.tsx'
 import { createPendingBridge } from './pending-mount.tsx'
-import { isRewindInertSession, runRewindAndFill, writeComposer } from './rewind-flow.ts'
+import { composerSurface, isRewindInertSession, runRewindAndFill, writeComposer } from './rewind-flow.ts'
 import type { MessageImageRef } from './hidden.ts'
 import { createCommandFace } from './command-takeover.ts'
 import { CommandConflicts } from './command-conflicts.ts'
@@ -89,12 +89,6 @@ type DurableImageRef = Parameters<SessionFace['readAttachment']>[0]
 interface SessionInputResolverLike {
   for(actx: unknown): { setDraft(text: string): void; focus(): void }
 }
-
-/**
- * The composer's text surface: the Lexical `contenteditable` div
- * `[data-composer-input]`. The `/rewind` text-flow anchor points at it.
- */
-const COMPOSER_EDITABLE_SELECTOR = '[data-composer-input]'
 
 /**
  * The client plugin root context read by `apply(ctx)`. Local structural face:
@@ -334,7 +328,7 @@ export function apply(ctx: ClientContext): void {
      */
     const setComposerText = (sessionId: string, text: string): boolean => {
       try {
-        return writeComposer(text, composerFacade(sessionId))
+        return writeComposer(text, composerFacade(sessionId), sessionId)
       } catch (error) {
         rewindLog.warn('refill', 'composer write threw', error)
         return false
@@ -450,8 +444,8 @@ export function apply(ctx: ClientContext): void {
     }
 
     /** The composer card the mode popover anchors to. */
-    const composerAnchor = (): HTMLElement => {
-      const surface = composerSurface()
+    const composerAnchor = (sessionId: string): HTMLElement => {
+      const surface = composerSurface(sessionId)
       const card = surface?.closest<HTMLElement>('[data-composer-card]')
       return card ?? surface ?? document.body
     }
@@ -473,7 +467,7 @@ export function apply(ctx: ClientContext): void {
           seq: candidate.seq,
           time: candidate.time,
           preview: candidate.preview,
-          anchor: composerAnchor(),
+          anchor: composerAnchor(face.sessionId),
           t,
           checkpointingEnabled: checkpointingEnabled(),
           onRewind: mode => { void runRewindAndFill(face, candidate.seq, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
@@ -549,10 +543,6 @@ export function apply(ctx: ClientContext): void {
     } catch (error) {
       rewindLog.error('retract', 'pending retract mount failed', error)
     }
-
-    /** The composer's text-holding element: the `contenteditable` div. */
-    const composerSurface = (): HTMLElement | null =>
-      document.querySelector<HTMLElement>(COMPOSER_EDITABLE_SELECTOR)
 
     yield () => {
       stopTakeoverWatch()

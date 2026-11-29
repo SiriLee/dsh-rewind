@@ -125,10 +125,13 @@ describe('retractPending (unread steering withdraw)', () => {
   })
 
   it('keeps the empty-composer guard for text while restoring images', async () => {
+    const conversation = document.createElement('div')
+    conversation.setAttribute('data-conversation-session', 's1')
     const editable = document.createElement('div')
     editable.setAttribute('data-composer-input', '')
     editable.textContent = 'draft in progress'
-    document.body.appendChild(editable)
+    conversation.appendChild(editable)
+    document.body.appendChild(conversation)
     const { session } = fakeSession([imageRow('a')])
     const restoreImages = vi.fn(async () => {})
     const setComposerText = vi.fn(() => true)
