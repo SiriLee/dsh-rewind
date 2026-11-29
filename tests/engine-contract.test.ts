@@ -804,6 +804,24 @@ describe('engine idle wait', () => {
     } as unknown as Agent
     await expect(waitForAgentIdle(agent, undefined, 5)).resolves.toBe(false)
   })
+
+  it('defaults below the client request timeout', async () => {
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    try {
+      const { waitForAgentIdle } = await import('../src/engine.ts')
+      const agent = {
+        whenIdle: () => new Promise<void>(() => {}),
+      } as unknown as Agent
+      const abort = new AbortController()
+      const pending = waitForAgentIdle(agent, abort.signal)
+      const delay = timer.mock.calls.find(([fn]) => typeof fn === 'function')?.[1]
+      expect(delay).toBeLessThan(8_000)
+      abort.abort()
+      await expect(pending).resolves.toBe(false)
+    } finally {
+      timer.mockRestore()
+    }
+  })
 })
 
 describe('v1 error codes', () => {

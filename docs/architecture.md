@@ -81,7 +81,7 @@ Two dependency rules keep the design testable:
   → adapter (client picker, or the v1 route):
     validate input, resolve the target
   → engine.commit: reserve the session → compare headSeq (head-changed = no
-    write, no cancel) → conversation: cancel + await (≤15s) → plan the
+    write, no cancel) → conversation: cancel + await quiescence → plan the
     surface after quiescence → drop pending steering → append the rewind
     marker = a user/message with surfaceOp
     { op: 'replace', startSeq, endSeq } over the target and every surface

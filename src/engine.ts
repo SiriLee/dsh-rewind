@@ -147,11 +147,18 @@ export async function ensureStoreSession(
 }
 
 /**
+ * How long a cancelled turn gets to quiesce. Deliberately below the client's
+ * 8s request timeout: the client must receive the `turn-running` result (or
+ * the finished commit) before its own transport deadline.
+ */
+const QUIESCE_TIMEOUT_MS = 5_000
+
+/**
  * Wait until an agent reaches idle (a running turn stops), or the deadline/abort
  * hits. Uses the agent's own `whenIdle()` — the loop's activity promise — so a
  * `maintenance` phase, which reads `idle` in `status`, is still followed.
  */
-export async function waitForAgentIdle(agent: Agent, signal: AbortSignal | undefined, timeoutMs = 15_000): Promise<boolean> {
+export async function waitForAgentIdle(agent: Agent, signal: AbortSignal | undefined, timeoutMs = QUIESCE_TIMEOUT_MS): Promise<boolean> {
   if (signal?.aborted === true) return false
   let timer: ReturnType<typeof setTimeout> | undefined
   let onAbort: (() => void) | undefined

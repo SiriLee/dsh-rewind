@@ -150,9 +150,9 @@ POST /api/dsh-rewind/v1/commit
   then write. A head mismatch therefore cannot be caused by this commit's own
   cancellation.
 - A running turn: `files` alone returns `turn-running` immediately without
-  cancelling. `conversation` and `both` cancel the turn and wait up to 15 seconds;
-  if it does not stop, the commit returns `turn-running` and performs no rewind
-  write.
+  cancelling. `conversation` and `both` cancel the turn and wait for it to
+  quiesce; if it does not stop, the commit returns `turn-running` and performs
+  no rewind write.
 - `files` requested but unavailable: not an error. The response is
   `{ "applied": false, "reason": … }` with a §3.2 availability reason, and a
   requested `conversation` effect still happens.
