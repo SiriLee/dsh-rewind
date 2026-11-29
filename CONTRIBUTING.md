@@ -21,7 +21,7 @@ first), and the docs live under `docs/` with an index in `docs/README.md`.
 ```sh
 npm install            # devDeps from the npm registry
 npm run build          # esbuild → lib/ (host ESM + client closure + types)
-npm run check          # one-shot full gate: typecheck + test + build + verify:host + pack --dry-run
+npm run check          # one-shot full gate: typecheck + build + test + verify:host + pack --dry-run
 npm run typecheck      # tsc --noEmit (host / client / client-test)
 npm test               # vitest: unit + compatibility suites (prebuilt-artifact checks skip until npm run build)
 npm run verify:host    # end-to-end host verification (full check suite)

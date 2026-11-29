@@ -117,7 +117,7 @@ The whole design rests on two principles, simple but deliberate: **the conversat
 
 The file half follows Claude Code's checkpoint semantics — **partial tracking + checkpointing**, not a whole-tree snapshot. This trade-off saves space while still covering changes to tracked files:
 
-- **Partial tracking**: tracks all changes made by DSH's file editing tools (`write`, `edit`) — records the files it first touches and backs up their pre-edit status; it never backs up the whole workspace, so it's lightweight.
+- **Partial tracking**: tracks all changes made by DSH's file editing tools — records the files it first touches and backs up their pre-edit status; it never backs up the whole workspace, so it's lightweight.
 - **Checkpointing**: automatically captures the state of your **tracked files** before each prompt you send that starts a turn. External changes to tracked files such as a command run or a manual edit can be restored by a later rewind.
 - **Unchanged-not-stored**: when checkpointing, an unchanged file is never backed up; the same version from the previous checkpoint is reused instead of a copy.
 - **Accurate restore**: backups are the sole standard, checked against the real disk — **only files that actually differ are touched**. Backups are stored byte for byte, so the restored result matches the backups exactly, with no "ghost impact". Coverage is bounded by design: [File-rewind tracking boundary](docs/compat/tracking-boundary.md).
@@ -168,7 +168,7 @@ This plugin only appends rewind-marker events to the session log; it never delet
 
 ```sh
 npm install            # devDeps from the npm registry
-npm run check          # one-shot full gate: typecheck + test + build + verify:host + pack --dry-run
+npm run check          # one-shot full gate: typecheck + build + test + verify:host + pack --dry-run
 npm run typecheck      # tsc on all three surfaces (host + client + client-test)
 npm test               # vitest: all unit and compatibility suites
 npm run build          # esbuild: lib/index.js (host ESM) + lib/client.js (loader closure) + .d.ts

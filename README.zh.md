@@ -117,7 +117,7 @@ rm -rf <dsh home>/rewind-snapshots
 
 文件部分对齐 Claude Code 的检查点语义——**局部追踪 + 检查点**，而不是整树快照。这项取舍省空间，也让已跟踪文件的改动同样可还原：
 
-- **局部追踪**：追踪 DSH 文件编辑工具（`write`、`edit`）带来的所有改动——记录首次触碰的文件，并备份其改动前的状态；从不备份整个工作区，因此轻量。
+- **局部追踪**：追踪 DSH 文件编辑工具带来的所有改动——记录首次触碰的文件，并备份其改动前的状态；从不备份整个工作区，因此轻量。
 - **检查点**：每当你发送一条会开启新一轮的提示词，检查点都会在该提示词生效前自动捕获**已跟踪文件**的状态。已跟踪文件的外部变更（如执行命令、手动修改）也可以由之后的回退还原。
 - **不变不存**：检查点记录时，未变化的文件不会被备份；沿用前一检查点的同一版本，而不是复制一份。
 - **还原准确**：以备份为唯一标准，对照真实磁盘，只动真正不一致的文件；备份逐字节存储。还原结果与备份一致，无“幽灵影响”。覆盖范围按设计限定：[文件回退的追踪边界](docs/compat/tracking-boundary.zh.md)。
@@ -168,7 +168,7 @@ dsh-rewind 提供这份契约。第三方 DSH 插件可将 dsh-rewind 作为回�
 
 ```sh
 npm install            # devDeps 来自 npm registry
-npm run check          # 一键全检：typecheck + test + build + verify:host + pack --dry-run
+npm run check          # 一键全检：typecheck + build + test + verify:host + pack --dry-run
 npm run typecheck      # tsc 三面编译（host + client + client-test）
 npm test               # vitest：全部单元与兼容性测试套件
 npm run build          # esbuild：lib/index.js（host ESM）+ lib/client.js（loader 闭包）+ .d.ts

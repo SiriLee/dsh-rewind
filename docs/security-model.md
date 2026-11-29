@@ -51,11 +51,10 @@ per-message ↶ button or `/rewind`), and only when all of the following hold:
    session's store, over paths that session's own tools tracked.
 
 **Concurrency scope:** the guard serializes concurrent *rewinds* of one session;
-it does not stop other processes from changing the workspace. The plan is
-reconciled against the live disk at plan time; apply re-checks the location and
-final component but not content, so a file changed in that window is overwritten
-by the restore. There is no pre-restore capture or rollback, and per-file
-failures are reported rather than hidden.
+other processes can change the workspace during a rewind. The plan is reconciled
+against the live disk at plan time; apply re-checks the location and final
+component, then writes the checkpoint state, so content changed in that window
+is replaced by that state. Per-file failures are reported individually.
 
 A failed gate fails closed: an invalid target, a missing store, a missing
 checkpoint, or a cancelled invocation aborts the rewind with an error. A store

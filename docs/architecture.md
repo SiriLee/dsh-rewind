@@ -20,6 +20,7 @@ The module map:
 ```
 src/index.ts            host plugin: v1 routes + checkpoint pipeline + automatic cleanup
 src/engine.ts           host-internal preview/commit operations behind the v1 routes
+src/marker.ts           rewind-marker content + source constants
 src/rewind.ts           pure planning: target resolution, surface range, candidate listing
 src/snapshot.ts         checkpoint store: dense manifests, first-touch capture,
                         restore/preview, retention/GC, stale-session sweep
@@ -30,6 +31,8 @@ src/snapshot-fs.ts      filesystem primitives: atomic JSON, streaming compares,
 src/snapshot-cleanup.ts cleanup policy + auto-sweep
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
 src/client/command-takeover.ts  command-face takeover service (ctx.dshRewind.commands)
+src/client/command-names.ts  /rewind + /undo command names
+src/client/command-conflicts.ts  host command-name ownership probe
 src/client/icon.tsx     the shared ↶ glyph (row action and command row)
 src/client/action.tsx   the ↶ button both mount paths share
 src/client/mount.tsx    durable-row action: takes over the user/steering renderer
@@ -38,6 +41,7 @@ src/client/pending.ts   pending-steering bubble ↔ inbox next-step (user-source
 src/client/retract.ts   pending retract: queue removal + composer refill
 src/client/rewind-flow.ts  preview → commit + composer refill
 src/client/popover.ts   mode-selection popover, plus the pending-retract confirm
+src/client/placement-guard.ts  Firefox viewport guard for CSS-anchor placement
 src/client/visibility.ts  snapshot-level hidden span (wraps the chat builder)
 src/client/marker-node.ts  chat Definition publishing the durable marker cut node
 src/client/hidden.ts    rewind-marker cut derivation + image readers, pure
@@ -135,9 +139,9 @@ removed in the `0.10.x` line.
 agent/pre-step      message boundary: after claim and before the user messages
                     are appended, writes one dense manifest per user-sourced
                     message in the batch; the last is current.
-tools/execute       first touch: for write / edit, before the body runs, a path
-                    not yet in the current manifest gets a v1 row with its
-                    pre-touch state.
+tools/execute       first touch: for write / edit / apply_patch, before the
+                    body runs, a path not yet in the current manifest gets a v1
+                    row with its pre-touch state.
 load / GC           read meta, drop malformed/orphan manifests, retain the
                     bounded window, reclaim unreferenced versions; current
                     stays undefined until the next admitted step.
@@ -153,7 +157,7 @@ Ideas under consideration, not commitments:
   per-process; a cross-process exclusive lock would cover multiple host
   processes on one worktree.
 - **Locale expansion**: copy lives in per-language dictionaries registered through
-  `HOST_DICTS` / `CLIENT_DICTS`; adding a language is a dictionary plus its
+  `CLIENT_DICTS`; adding a language is a dictionary plus its
   `locale/<tag>.json` metadata, with no wiring or test edits.
 - **Composer re-send polish**: the target text is already refilled after a
   rewind; a first-class "edit and re-send" affordance is a small extension.
