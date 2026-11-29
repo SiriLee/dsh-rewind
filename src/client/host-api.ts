@@ -1,6 +1,6 @@
 /**
- * The browser half of the v1 engine contract: health, preview and commit over
- * the plugin's exact `/api/dsh-rewind/v1` routes.
+ * The browser half of the v1 engine contract: preview and commit over the
+ * plugin's exact `/api/dsh-rewind/v1` routes.
  *
  * The transport decodes envelopes and stable error codes; it never invents
  * localized copy. Callers branch on `code` and localize through their own
@@ -13,9 +13,6 @@ import type { RewindCandidate } from './candidates.ts'
 import { rewindLog } from './log.ts'
 
 const TIMEOUT_MS = 8000
-
-/** The major version this client speaks; health must report the same value. */
-export const CONTRACT_MAJOR = 1
 
 /** Stable failure codes the v1 routes can return. */
 export type ContractErrorCode =
@@ -94,13 +91,10 @@ export type PreviewOutcome = { readonly kind: 'success'; readonly value: Preview
 /** A settled commit call; `null` is a timeout/transport failure. */
 export type CommitOutcome = { readonly kind: 'success'; readonly value: CommitValue } | ContractFailure | null
 
-/** A settled health call; `null` means the engine is absent. */
-export type HealthOutcome = { readonly contract: number } | null
-
 /** Fetch one target's preview; the popover's registered transport. */
 export type PreviewCall = (sessionId: string, seq: number) => Promise<PreviewOutcome>
 
-type QueryRoute = 'health' | 'preview' | 'commit' | 'candidates'
+type QueryRoute = 'preview' | 'commit' | 'candidates'
 
 type Result =
   | { readonly ok: true; readonly value: unknown }
@@ -237,24 +231,6 @@ export async function candidatesOverApi(sessionId: string): Promise<readonly Rew
   } catch (error) {
     if (!isAbort(error)) rewindLog.warn('preview', 'candidates request threw', error)
     return undefined
-  }
-}
-
-/** Resolve the engine contract version, or null when the engine is absent. */
-export async function healthOverApi(): Promise<HealthOutcome> {
-  try {
-    const response = await fetch('./api/dsh-rewind/v1/health', {
-      method: 'GET',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    if (!response.ok) return null
-    const result: unknown = await response.json()
-    if (!isRecord(result) || result['ok'] !== true || !isRecord(result['value'])) return null
-    const contract = result['value']['contract']
-    return typeof contract === 'number' && Number.isSafeInteger(contract) ? { contract } : null
-  } catch (error) {
-    if (!isAbort(error)) rewindLog.warn('health', 'health request threw', error)
-    return null
   }
 }
 

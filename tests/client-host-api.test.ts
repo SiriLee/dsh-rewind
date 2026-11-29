@@ -3,7 +3,7 @@
  * success envelope mapping, and the stable failure codes the callers branch on.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { candidatesOverApi, commitOverApi, healthOverApi, previewOverApi } from '../src/client/host-api.ts'
+import { candidatesOverApi, commitOverApi, previewOverApi } from '../src/client/host-api.ts'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -43,25 +43,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-})
-
-describe('healthOverApi', () => {
-  it('reads the contract major over GET', async () => {
-    const fetchMock = stubFetch(async () => jsonResponse({ ok: true, value: { contract: 1 } }))
-    await expect(healthOverApi()).resolves.toEqual({ contract: 1 })
-    const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe('./api/dsh-rewind/v1/health')
-    expect(init).toMatchObject({ method: 'GET' })
-  })
-
-  it('treats a 404, an invalid body or a transport fault as an absent engine', async () => {
-    stubFetch(async () => new Response('', { status: 404 }))
-    await expect(healthOverApi()).resolves.toBeNull()
-    stubFetch(async () => jsonResponse({ ok: true, value: { contract: 'one' } }))
-    await expect(healthOverApi()).resolves.toBeNull()
-    stubFetch(async () => { throw new Error('offline') })
-    await expect(healthOverApi()).resolves.toBeNull()
-  })
 })
 
 describe('previewOverApi', () => {
