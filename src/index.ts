@@ -543,8 +543,10 @@ async function syncCommittedFiles(
   })
 }
 
-/** Whether THIS MOUNT already ran its auto-cleanup check. */
-let autoSweepChecked = false
+/** One mount's lazy auto-cleanup latch. */
+interface CleanupGate {
+  checked: boolean
+}
 
 /**
  * Lazy auto-cleanup gate. The first session activity of a mount (a user
@@ -555,9 +557,9 @@ let autoSweepChecked = false
  * prune failure logs — neither blocks the activity that triggered it. The
  * active `sessionId` is the one directory that must never be pruned.
  *
- * The gate is re-armed by every `apply` (see the reset there), so a live
- * disable → enable round trip checks again instead of inheriting the previous
- * mount's "already checked" flag.
+ * Each `apply` owns its gate, so a live disable → enable round trip gets a
+ * fresh check instead of inheriting another mount's "already checked" latch.
+ * @param gate - this mount's latch; set before the sweep begins.
  * @param signal - the mount's lifecycle signal; an aborted mount prunes nothing.
  */
 async function maybeRunAutoCleanup(
@@ -566,9 +568,10 @@ async function maybeRunAutoCleanup(
   sessionId: string | undefined,
   config: Config | undefined,
   signal: AbortSignal | undefined,
+  gate: CleanupGate,
 ): Promise<void> {
-  if (autoSweepChecked || signal?.aborted === true) return
-  autoSweepChecked = true
+  if (gate.checked || signal?.aborted === true) return
+  gate.checked = true
   try {
     await runAutoCleanupCheck({
       pruner: store,
@@ -631,9 +634,9 @@ async function readCleanupPolicy(
  *  (`fileCheckpointingEnabled`, cleanup `enabled`/`maxAgeDays`).
  */
 export function apply(ctx: Context, config?: Config): void {
-  // Fresh per-mount host state: a fired sweep gate would otherwise
-  // survive a live disable → enable round trip.
-  autoSweepChecked = false
+  // Fresh per-mount host state: a fired sweep gate would otherwise survive a
+  // live disable → enable round trip.
+  const cleanupGate: CleanupGate = { checked: false }
   // Cancels this mount's in-flight background work when the fiber disposes: the
   // live plugin manager can unload the plugin at any moment, and neither async
   // listener body may keep writing to disk or reading a disposed service.
@@ -693,7 +696,7 @@ export function apply(ctx: Context, config?: Config): void {
     if (isSubagentSession(session)) return decision
     // Subagents returned above; only a real session may claim the sweep's
     // active-session exemption.
-    void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal)
+    void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal, cleanupGate)
     try {
       if (!isFileCheckpointingEnabled(config)) {
         // The off period is a coverage gap: the previous message's manifest
@@ -770,7 +773,7 @@ export function apply(ctx: Context, config?: Config): void {
       if (lifecycle.signal.aborted) return next()
       const session = exec.agent?.session
       if (session !== undefined && !isSubagentSession(session)) {
-        void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal)
+        void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal, cleanupGate)
       }
       try {
         if (!isFileCheckpointingEnabled(config)) {

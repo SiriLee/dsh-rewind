@@ -88,8 +88,11 @@ interface PatchRecord {
   readonly wrapper: () => unknown
 }
 
-let patches = new Map<object, PatchRecord>()
-let currentCleanup: (() => void) | undefined
+/** One install's mutable wiring; never shared between plugin mounts. */
+interface VisibilityInstall {
+  readonly patches: Map<object, PatchRecord>
+  cleanup?: () => void
+}
 
 /**
  * Wrap the registered `chat` view builder so rewind spans enter the builder as
@@ -98,18 +101,19 @@ let currentCleanup: (() => void) | undefined
  */
 export function installChatViewVisibility(ctx: VisibilityContext): void {
   let stopped = false
+  const installed: VisibilityInstall = { patches: new Map() }
   const start = (): (() => void) => {
     const scope = ctx.inject?.(['uiConversation'], child => {
-      if (!stopped) installOn(child.get('uiConversation') as UiConversationLike | undefined, ctx.sessions)
+      if (!stopped) installOn(child.get('uiConversation') as UiConversationLike | undefined, ctx.sessions, installed)
     })
     // Contexts without `inject` (tests) read the service once.
     if (ctx.inject === undefined) {
-      installOn(ctx.get('uiConversation') as UiConversationLike | undefined, ctx.sessions)
+      installOn(ctx.get('uiConversation') as UiConversationLike | undefined, ctx.sessions, installed)
     }
     return () => {
       stopped = true
-      currentCleanup?.()
-      currentCleanup = undefined
+      installed.cleanup?.()
+      installed.cleanup = undefined
       if (typeof scope === 'function') scope()
     }
   }
@@ -120,9 +124,9 @@ export function installChatViewVisibility(ctx: VisibilityContext): void {
   ctx.effect(start, 'dsh-rewind chat visibility')
 }
 
-function installOn(ui: UiConversationLike | undefined, sessions: SessionsLike | undefined): void {
-  currentCleanup?.()
-  currentCleanup = undefined
+function installOn(ui: UiConversationLike | undefined, sessions: SessionsLike | undefined, installed: VisibilityInstall): void {
+  installed.cleanup?.()
+  installed.cleanup = undefined
   if (ui?.views === undefined) return
 
   // The marker Definition is the durable cut source (I9). It must be registered
@@ -143,7 +147,7 @@ function installOn(ui: UiConversationLike | undefined, sessions: SessionsLike | 
     try {
       const definition = views.entries().find(candidate => candidate.target === 'chat')
       if (definition === undefined || typeof definition.create !== 'function') return
-      const current = patches.get(definition)
+      const current = installed.patches.get(definition)
       const create = definition.create
       if (current !== undefined && create === current.wrapper) return
       const wrapper = function wrappedChatBuilder(this: unknown): unknown {
@@ -151,7 +155,7 @@ function installOn(ui: UiConversationLike | undefined, sessions: SessionsLike | 
       }
       const mutable = definition as { create?: () => unknown }
       mutable.create = wrapper
-      patches.set(definition, { original: create, wrapper })
+      installed.patches.set(definition, { original: create, wrapper })
       rewindLog.info('visibility', 'installed Chat snapshot visibility wrapper')
       rebuildOpenSessions(ui, sessions)
     } catch (error) {
@@ -166,21 +170,21 @@ function installOn(ui: UiConversationLike | undefined, sessions: SessionsLike | 
     rewindLog.warn('visibility', 'Chat view subscription failed', error)
   }
   ensure()
-  currentCleanup = () => {
+  installed.cleanup = () => {
     unsubscribe?.()
     disposeMarker?.()
-    restorePatches()
+    restorePatches(installed)
     // Existing builders keep the wrapper until recreated.
     rebuildOpenSessions(ui, sessions)
   }
 }
 
-function restorePatches(): void {
-  for (const [definition, record] of patches) {
+function restorePatches(installed: VisibilityInstall): void {
+  for (const [definition, record] of installed.patches) {
     const mutable = definition as { create?: () => unknown }
     if (mutable.create === record.wrapper) mutable.create = record.original
   }
-  patches = new Map()
+  installed.patches.clear()
 }
 
 function rebuildOpenSessions(ui: UiConversationLike, sessions: SessionsLike | undefined): void {

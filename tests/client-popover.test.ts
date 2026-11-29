@@ -14,7 +14,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { PreviewOutcome } from '../src/client/host-api.ts'
-import { closePopover, openPopover, registerComposerFocuser, registerPreviewCall, type PopoverOptions } from '../src/client/popover.ts'
+import { closePopover, openPopover, type PopoverOptions } from '../src/client/popover.ts'
 import { CLASS } from '../src/client/styles.ts'
 
 /** A session face with the two reads `openPopover` needs at this level. */
@@ -31,8 +31,11 @@ const t = ((key: string, params?: Record<string, unknown>) =>
   params === undefined ? key : `${key}:${String(params['path'] ?? params['message'] ?? params['preview'])}`) as unknown as PopoverOptions['t']
 
 /** Open the durable popover; `preview`, when given, answers the host query. */
-function open(preview?: () => Promise<PreviewOutcome>, checkpointingEnabled = true): void {
-  if (preview !== undefined) registerPreviewCall(() => preview())
+function open(
+  preview?: () => Promise<PreviewOutcome>,
+  checkpointingEnabled = true,
+  focusComposer?: (sessionId: string) => void,
+): void {
   openPopover({
     session: fakeSession(),
     seq: 5,
@@ -41,6 +44,8 @@ function open(preview?: () => Promise<PreviewOutcome>, checkpointingEnabled = tr
     anchor: document.body,
     t,
     checkpointingEnabled,
+    ...(preview === undefined ? {} : { previewCall: () => preview() }),
+    ...(focusComposer === undefined ? {} : { focusComposer }),
     onRewind: () => {},
   })
 }
@@ -64,7 +69,6 @@ function optionHints(): (string | null | undefined)[] {
 
 afterEach(() => {
   closePopover()
-  registerPreviewCall(null)
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
@@ -282,14 +286,27 @@ describe('closePopover (the unload teardown)', () => {
 
   it('hands the keyboard back to the composer it took it from', async () => {
     const focus = vi.fn()
-    registerComposerFocuser(focus)
-    open()
+    open(undefined, true, focus)
     await settle()
     await nextTick()
     expect(focus).not.toHaveBeenCalled()
     closePopover()
     expect(focus).toHaveBeenCalledTimes(1)
     expect(focus).toHaveBeenCalledWith('s1')
+  })
+
+  it('does not retain the previous popover focuser', async () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    open(undefined, true, first)
+    await settle()
+    await nextTick()
+    open(undefined, true, second)
+    await settle()
+    await nextTick()
+    closePopover()
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
   })
 
   it('is safe with nothing open and does not throw on a repeat call', () => {

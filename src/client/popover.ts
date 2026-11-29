@@ -44,11 +44,21 @@ export interface PopoverOptions {
   readonly onRewind?: (mode: 'conversation' | 'both') => void
   /** Live file-checkpointing policy, for the incomplete-restore note. */
   readonly checkpointingEnabled?: boolean
+  /** Preview transport for this popover; defaults to the unavailable channel. */
+  readonly previewCall?: PreviewCall
+  /** Return the keyboard to this session's composer when the popover closes. */
+  readonly focusComposer?: (sessionId: string) => void
   /** Pending variant: retract a pre-sent steering message (single-confirm flow). */
   readonly retract?: { readonly itemId: string; readonly text: string | null }
   /** Pending variant: executed after the retract confirm closes the popover. */
   readonly onRetract?: () => void
 }
+
+/*
+ * The live popover's state. One popover exists at a time; closePopover clears
+ * every reference, so an unload cannot retain an element, a session id or a
+ * composer callback.
+ */
 
 /** The single live popover element, or null when closed. */
 let popoverEl: HTMLElement | null = null
@@ -61,19 +71,14 @@ let disposeOutside: (() => void) | null = null
 /** The session whose popover currently holds the keyboard, or null. */
 let liveSessionId: string | null = null
 
-/** The plugin's composer focus channel; the harness's own `focusComposer` shape. */
-let composerFocuser: ((sessionId: string) => void) | null = null
-
-/** Monotonic identity for one popover's CSS anchor name. */
-let anchorSequence = 0
+/** The live popover's composer focus callback; cleared with the popover. */
+let liveComposerFocus: ((sessionId: string) => void) | null = null
 
 /**
- * Register the composer focus channel (called once by the client plugin).
- * @param focus - returns the keyboard to one session's composer, caret included.
+ * Monotonic identity for one popover's CSS anchor name. Deliberately not reset
+ * on unload: a remount must not recycle a name an old anchor may still carry.
  */
-export function registerComposerFocuser(focus: (sessionId: string) => void): void {
-  composerFocuser = focus
-}
+let anchorSequence = 0
 
 /** Announce that `anchor` now owns the popover. */
 function markOpen(anchor: HTMLElement): void {
@@ -100,31 +105,20 @@ export function closePopover(): void {
   markClosed()
   const sessionId = liveSessionId
   liveSessionId = null
+  const focus = liveComposerFocus
+  liveComposerFocus = null
   if (sessionId !== null) {
     try {
-      composerFocuser?.(sessionId)
+      focus?.(sessionId)
     } catch {
       // Focus is presentation; the popover is already gone.
     }
   }
 }
 
-/** The preview transport before registration and after unload. */
+/** The preview transport when the caller supplies none. */
 const UNAVAILABLE: PreviewCall = () =>
   Promise.resolve({ kind: 'error', code: 'internal', message: 'contract preview is unavailable' })
-
-/** The registered host call; the unavailable default until apply registers one. */
-let previewCall: PreviewCall = UNAVAILABLE
-
-/** Register the host preview call; null restores the unavailable default. */
-export function registerPreviewCall(call: PreviewCall | null): void {
-  previewCall = call ?? UNAVAILABLE
-}
-
-/** Resolve one target's impact through the contract preview route. */
-function previewImpact(sessionId: string, seq: number): Promise<PreviewOutcome> {
-  return previewCall(sessionId, seq)
-}
 
 /** Element factory helpers (kept local so no framework is involved). */
 function el(tag: string, className: string, text?: string): HTMLElement {
@@ -192,6 +186,7 @@ interface DurablePopoverOptions {
   readonly t: Translate
   readonly onRewind: (mode: 'conversation' | 'both') => void
   readonly checkpointingEnabled: boolean
+  readonly previewCall: PreviewCall
 }
 
 /**
@@ -221,7 +216,7 @@ function renderImpactStep(root: HTMLElement, opts: DurablePopoverOptions, back: 
   recheck()
 
   void (async () => {
-    const outcome = cached ?? await previewImpact(session.sessionId, seq)
+    const outcome = cached ?? await opts.previewCall(session.sessionId, seq)
     if (outcome === null) {
       impact.textContent = t('popover.impact.failed', { message: 'preview request timed out' })
       return
@@ -394,15 +389,19 @@ function openRetractPopover(opts: PopoverOptions): void {
 /** Open the mode-selection popover anchored near the given anchor. */
 export function openPopover(opts: PopoverOptions): void {
   closePopover()
-  liveSessionId = opts.session.sessionId
   // Pending retract variant: a single-confirm dialog, no rewind modes.
   if (opts.retract !== undefined) {
+    if (opts.onRetract === undefined) return
+    liveSessionId = opts.session.sessionId
+    liveComposerFocus = opts.focusComposer ?? null
     openRetractPopover(opts)
     return
   }
   const { session, seq, time, preview, anchor, t } = opts
   const onRewind = opts.onRewind
   if (seq === undefined || time === undefined || onRewind === undefined) return
+  liveSessionId = opts.session.sessionId
+  liveComposerFocus = opts.focusComposer ?? null
   markOpen(anchor)
   const durableOpts: DurablePopoverOptions = {
     session,
@@ -413,6 +412,7 @@ export function openPopover(opts: PopoverOptions): void {
     t,
     onRewind,
     checkpointingEnabled: opts.checkpointingEnabled !== false,
+    previewCall: opts.previewCall ?? UNAVAILABLE,
   }
 
   const root = el('div', CLASS.popover)
@@ -499,7 +499,7 @@ export function openPopover(opts: PopoverOptions): void {
   // admission, unmatched line, never-settled wait) becomes the error state that
   // shows the reason and hides the entry — never a step stuck on "checking…".
   void (async () => {
-    const outcome = await previewImpact(session.sessionId, seq)
+    const outcome = await durableOpts.previewCall(session.sessionId, seq)
     impactOutcome = outcome
     if (outcome !== null && outcome.kind === 'success') {
       const files = outcome.value.files

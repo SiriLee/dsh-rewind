@@ -29,7 +29,7 @@ import {
   rewindOptionsFromCandidates,
   type RewindCandidate,
 } from './candidates.ts'
-import { closePopover, openPopover, registerPreviewCall, registerComposerFocuser } from './popover.ts'
+import { closePopover, openPopover } from './popover.ts'
 import { installChatViewVisibility } from './visibility.ts'
 import { installRowAction, type RowAction, type SlotLedger } from './mount.tsx'
 import { rewindActionRenderer } from './action.tsx'
@@ -170,7 +170,6 @@ export function apply(ctx: ClientContext): void {
     yield ctx.locale.register(NS, CLIENT_DICTS)
     const t = ctx.locale.bind(NS)
 
-    registerPreviewCall(previewOverApi)
     // The entry configuration also carries the live checkpointing policy and
     // `uiOwner`; both are read-only here.
     interface SettingsRead extends SettingsPolicy {
@@ -335,15 +334,17 @@ export function apply(ctx: ClientContext): void {
       }
     }
 
-    // The plugin's own popovers hold the keyboard while they are open; hand it
-    // back on close, the same channel the harness uses for its own dismissals.
-    registerComposerFocuser(sessionId => {
+    /**
+     * The plugin's own popovers hold the keyboard while they are open; hand it
+     * back on close, the same channel the harness uses for its own dismissals.
+     */
+    const focusComposer = (sessionId: string): void => {
       try {
         composerFacade(sessionId)?.focus()
       } catch (error) {
         rewindLog.warn('refill', 'composer focus threw', error)
       }
-    })
+    }
 
     const slots = ctx.slots as unknown as SlotsLike
 
@@ -470,6 +471,8 @@ export function apply(ctx: ClientContext): void {
           anchor: composerAnchor(face.sessionId),
           t,
           checkpointingEnabled: checkpointingEnabled(),
+          previewCall: previewOverApi,
+          focusComposer,
           onRewind: mode => { void runRewindAndFill(face, candidate.seq, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
         })
       },
@@ -517,6 +520,8 @@ export function apply(ctx: ClientContext): void {
         placement: 'below',
         t,
         checkpointingEnabled: checkpointingEnabled(),
+        previewCall: previewOverApi,
+        focusComposer,
         onRewind: mode => { void runRewindAndFill(face, row.seq, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
       })
     }
