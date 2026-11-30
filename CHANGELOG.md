@@ -10,7 +10,27 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.2.2-rc.1 <0.3.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.25.0...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.25.1...vNEXT
+
+## [0.25.1] - 2026-11-30
+
+> 适配 DSH `>=0.2.2-rc.1 <0.3.0-0`
+
+### 问题修复
+
+- **回退等待会话空闲的时间不再超过客户端超时。** 引擎原先最多等 15 秒，而客户端 8 秒就放弃；一个慢但有效的回退可能在客户端已报传输失败后才在宿主完成，重试又撞上 `head-changed`。默认等待降到 5 秒，给规划、响应与文件还原留出余量。 @SiriLee
+- **多视图页面里，回填不再找错会话的输入框。** 空草稿判断与 DOM 兜底原先取文档里的第一个输入框，可能读写到另一个会话；现在通过对话根节点的会话标记定位，回填、撤回、锚点与提示路径都使用已知的会话 id。 @SiriLee
+
+---
+
+> DSH `>=0.2.2-rc.1 <0.3.0-0` supported
+
+### Bug Fixes
+
+- **A rewind's wait for the session to go idle no longer outlasts the client's timeout.** The engine waited up to 15 seconds while the client gave up after 8, so a slow but valid rewind could finish on the host after the client had reported a transport failure, and a retry then hit `head-changed`. The default budget is now 5 seconds, leaving room for planning, the response and the file restore. @SiriLee
+- **On a multi-view page the refill no longer picks another session's composer.** The empty-draft guard and the DOM fallback took the first input field in the document, so they could read or write another session's composer; the lookup now goes through the conversation root's session marker, and the refill, retract, anchor and hint paths carry the known session id. @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.25.0...v0.25.1
 
 ## [0.25.0] - 2026-11-28
 
