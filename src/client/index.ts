@@ -41,7 +41,9 @@ import { CommandConflicts } from './command-conflicts.ts'
 import { REWIND, REWIND_COMMANDS, type RewindCommand } from './command-names.ts'
 import { candidatesOverApi, previewOverApi } from './host-api.ts'
 import { contractErrorKey } from './errors.ts'
+import { createButtonFace } from './button-face.ts'
 import { createTakeoverStore, type UiOwner } from './claim.ts'
+import type { RewindFace } from './face.ts'
 import { RewindIcon } from './icon.tsx'
 import { rewindLog } from './log.ts'
 import { BUILD_HASH, PLUGIN_PACKAGE, PLUGIN_VERSION } from './build-info.ts'
@@ -57,6 +59,8 @@ import {
 
 export const name = 'dsh-rewind'
 export type { CommandTakeoverPermission, RewindCommandFace, RewindCommands } from './command-takeover.ts'
+export type { ButtonTakeoverPermission, RewindButtons, RewindOpenInput } from './button-face.ts'
+export type { RewindFace } from './face.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -494,34 +498,63 @@ export function apply(ctx: ClientContext): void {
       readOwner,
     })
     ctx.effect(() => () => commandFace.dispose(), 'dsh-rewind command face')
-    try {
-      ctx.provide('dshRewind', commandFace.service)
-    } catch (error) {
-      // Another copy of this bundle already owns the page-level service. The
-      // commands still work; only the takeover channel is unavailable.
-      rewindLog.error('command', 'command-face service registration failed', error)
-    }
 
     // ---- per-message rewind action (a child of the official actions row) ----
-    /** Open the mode popover for one row, anchored at its action button. */
-    const openRewindFor = (row: RowAction, anchor: HTMLElement): void => {
+    /**
+     * Open the mode popover for one row, anchored at its action button.
+     * @returns whether the panel opened; a missing session is the only refusal.
+     */
+    const openRewindFor = (
+      row: RowAction,
+      anchor: HTMLElement,
+      placement: 'above' | 'below' = 'below',
+    ): boolean => {
       const face = sessionOf(row.sessionId)
       if (face === undefined) {
         rewindLog.warn('action', 'rewind action clicked with no session binding')
-        return
+        return false
       }
       openPopover({
         session: face,
         seq: row.seq,
         preview: row.text,
         anchor,
-        placement: 'below',
+        placement,
         t,
         checkpointingEnabled: checkpointingEnabled(),
         previewCall: previewOverApi,
         focusComposer,
         onRewind: mode => { void runRewindAndFill(face, row.seq, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
       })
+      return true
+    }
+
+    // ---- button-face takeover (hide the trigger, lend the panel) ----
+    const buttons = createButtonFace({
+      open: input => {
+        if (!canRewindIn(input.sessionId)) return false
+        if (!(input.anchor instanceof HTMLElement) || !input.anchor.isConnected) return false
+        return openRewindFor(
+          { sessionId: input.sessionId, seq: input.seq, text: input.text ?? '' },
+          input.anchor,
+          input.placement,
+        )
+      },
+      available: canRewindIn,
+      readOwner,
+      isFullClaimed: () => takeover.getSnapshot().claimed,
+      setButtonTaken: taken => { takeover.setButtonTaken(taken) },
+      closePopover,
+    })
+    ctx.effect(() => () => buttons.dispose(), 'dsh-rewind button face')
+    try {
+      const face: RewindFace = { ...commandFace.service, buttons: buttons.service }
+      ctx.provide('dshRewind', face)
+    } catch (error) {
+      // Another copy of this bundle already owns the page-level services. The
+      // commands and the row action still work; the takeover channels are not
+      // this copy's to lend.
+      rewindLog.error('command', 'page-level service registration failed', error)
     }
 
     // A failing mount costs the action only: the command face and the

@@ -178,7 +178,6 @@ function moveFocusByKey(root: HTMLElement, event: KeyboardEvent): boolean {
 interface DurablePopoverOptions {
   readonly session: SessionFace
   readonly seq: number
-  readonly preview: string
   readonly anchor: HTMLElement
   readonly t: Translate
   readonly onRewind: (mode: 'conversation' | 'both') => void
@@ -403,7 +402,6 @@ export function openPopover(opts: PopoverOptions): void {
   const durableOpts: DurablePopoverOptions = {
     session,
     seq,
-    preview,
     anchor,
     t,
     onRewind,
@@ -427,12 +425,14 @@ export function openPopover(opts: PopoverOptions): void {
 
   /** Current step: Esc acts as cancel on the modes step, as back on impact. */
   let step: 'modes' | 'impact' = 'modes'
+  /** The panel's target line: the caller's text, or the withdrawal once preview answers. */
+  let targetText = preview
   /** Close if the anchor left the document; assigned once the shell mounts. */
   let recheck = (): void => {}
 
   const renderModes = (): void => {
     step = 'modes'
-    const previewText = preview.length > 0 ? preview : t('popover.noText')
+    const previewText = targetText.length > 0 ? targetText : t('popover.noText')
     const children: HTMLElement[] = [
       el('div', CLASS.popoverTitle, t('popover.title')),
       el('div', CLASS.popoverTarget, previewText),
@@ -498,6 +498,8 @@ export function openPopover(opts: PopoverOptions): void {
     const outcome = await durableOpts.previewCall(session.sessionId, seq)
     impactOutcome = outcome
     if (outcome !== null && outcome.kind === 'success') {
+      // The public button face may not know the target text; preview does.
+      if (targetText === '') targetText = outcome.value.withdraw.text
       const files = outcome.value.files
       if (!files.available) {
         bothState = { state: 'error', message: t(availabilityKey(files.reason)) }

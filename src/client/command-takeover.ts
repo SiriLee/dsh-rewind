@@ -34,7 +34,7 @@ export interface RewindCommands {
   takeover(): Promise<CommandTakeoverPermission | null>
 }
 
-/** The `ctx.dshRewind` service face. */
+/** The command half of `ctx.dshRewind` (see face.ts). */
 export interface RewindCommandFace {
   readonly commands: RewindCommands
 }
@@ -167,12 +167,5 @@ export function createCommandFace(options: CommandFaceOptions): CommandFace {
       taken = false
       withdraw(false)
     },
-  }
-}
-
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    /** The page-level command-face takeover service (client half only). */
-    dshRewind: RewindCommandFace
   }
 }

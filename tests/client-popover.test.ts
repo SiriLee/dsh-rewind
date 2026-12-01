@@ -191,6 +191,25 @@ describe('openPopover (CSS anchor placement)', () => {
   })
 })
 
+describe('openPopover (target text fallback)', () => {
+  it('fills the target line from the withdrawal when the caller gave none', async () => {
+    openPopover({
+      session: fakeSession(),
+      seq: 5,
+      preview: '',
+      anchor: document.body,
+      t,
+      previewCall: (): Promise<PreviewOutcome> => Promise.resolve({
+        kind: 'success',
+        value: { ...previewValue(), withdraw: { text: 'withdrawn text', attachments: [] } },
+      }),
+      onRewind: () => {},
+    })
+    await settle()
+    expect(document.querySelector(`.${CLASS.popoverTarget}`)?.textContent).toBe('withdrawn text')
+  })
+})
+
 describe('openPopover (the pending retract confirmation)', () => {
   /** Open the pending variant against a button; returns its callback spy. */
   function openRetract(): { readonly anchor: HTMLButtonElement; readonly onRetract: ReturnType<typeof vi.fn> } {

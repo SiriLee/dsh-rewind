@@ -124,7 +124,13 @@ function pendingBubble(text: string, options: { readonly attachments?: number; r
 }
 
 /** A mutable takeover store for claim-gated pending probes. */
-function takeoverStore(initial: TakeoverSnapshot = { owner: 'auto', claim: undefined, claimed: false }): TakeoverStore & {
+function takeoverStore(initial: TakeoverSnapshot = {
+  owner: 'auto',
+  claim: undefined,
+  claimed: false,
+  buttonTaken: false,
+  buttonYield: false,
+}): TakeoverStore & {
   set(next: TakeoverSnapshot): void
 } {
   let snapshot = initial
@@ -421,11 +427,28 @@ describe('takeover claim', () => {
     await act(async () => { await Promise.resolve() })
     expect(bubble.querySelector('button[data-pending-retract]')).not.toBeNull()
 
-    await act(async () => { takeover.set({ owner: 'auto', claim: 'my-theme', claimed: true }) })
+    await act(async () => { takeover.set({ owner: 'auto', claim: 'my-theme', claimed: true, buttonTaken: false, buttonYield: true }) })
     await act(async () => { await Promise.resolve() })
     expect(bubble.querySelector('button[data-pending-retract]')).toBeNull()
 
-    await act(async () => { takeover.set({ owner: 'auto', claim: undefined, claimed: false }) })
+    await act(async () => { takeover.set({ owner: 'auto', claim: undefined, claimed: false, buttonTaken: false, buttonYield: false }) })
+    await act(async () => { await Promise.resolve() })
+    expect(bubble.querySelector('button[data-pending-retract]')).not.toBeNull()
+    act(() => { root.unmount() })
+  })
+
+  it('keeps the retract under a button takeover', async () => {
+    const takeover = takeoverStore()
+    const fake = fakeSession()
+    const { root } = await mountBridge(fake.session, takeover)
+    const region = contentRoot()
+    const bubble = pendingBubble('keep me')
+    region.append(bubble)
+    fake.acceptInbox([steeringRow('a', 'keep me')])
+    await act(async () => { await Promise.resolve() })
+    expect(bubble.querySelector('button[data-pending-retract]')).not.toBeNull()
+
+    await act(async () => { takeover.set({ owner: 'auto', claim: undefined, claimed: false, buttonTaken: true, buttonYield: true }) })
     await act(async () => { await Promise.resolve() })
     expect(bubble.querySelector('button[data-pending-retract]')).not.toBeNull()
     act(() => { root.unmount() })
