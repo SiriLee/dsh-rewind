@@ -154,7 +154,7 @@ describe('row takeover', () => {
     expect(button?.dataset['tooltip']).toBe('button.title')
     act(() => { button!.click() })
     expect(opened).toHaveLength(1)
-    expect(opened[0]!.row).toEqual({ sessionId: 's1', seq: 7, time: 1_700_000_000_000, text: ROW_TEXT })
+    expect(opened[0]!.row).toEqual({ sessionId: 's1', seq: 7, text: ROW_TEXT })
     expect(opened[0]!.anchor).toBe(button)
     dispose()
   })

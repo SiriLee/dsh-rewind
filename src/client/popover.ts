@@ -28,8 +28,6 @@ export interface PopoverOptions {
   readonly session: SessionFace
   /** The target message seq. */
   readonly seq?: number
-  /** The target message time. */
-  readonly time?: number
   readonly preview: string
   /** The element the popover is positioned against (outside-click ignore target). */
   readonly anchor: HTMLElement
@@ -180,7 +178,6 @@ function moveFocusByKey(root: HTMLElement, event: KeyboardEvent): boolean {
 interface DurablePopoverOptions {
   readonly session: SessionFace
   readonly seq: number
-  readonly time: number
   readonly preview: string
   readonly anchor: HTMLElement
   readonly t: Translate
@@ -397,16 +394,15 @@ export function openPopover(opts: PopoverOptions): void {
     openRetractPopover(opts)
     return
   }
-  const { session, seq, time, preview, anchor, t } = opts
+  const { session, seq, preview, anchor, t } = opts
   const onRewind = opts.onRewind
-  if (seq === undefined || time === undefined || onRewind === undefined) return
+  if (seq === undefined || onRewind === undefined) return
   liveSessionId = opts.session.sessionId
   liveComposerFocus = opts.focusComposer ?? null
   markOpen(anchor)
   const durableOpts: DurablePopoverOptions = {
     session,
     seq,
-    time,
     preview,
     anchor,
     t,

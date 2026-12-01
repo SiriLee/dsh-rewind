@@ -207,7 +207,6 @@ function open(session: SessionFace, t: PopoverOptions['t']): void {
   openPopover({
     session,
     seq: 5,
-    time: 0,
     preview: 'hello',
     anchor: document.body,
     t,

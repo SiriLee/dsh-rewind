@@ -466,7 +466,6 @@ export function apply(ctx: ClientContext): void {
         openPopover({
           session: face,
           seq: candidate.seq,
-          time: candidate.time,
           preview: candidate.preview,
           anchor: composerAnchor(face.sessionId),
           t,
@@ -514,7 +513,6 @@ export function apply(ctx: ClientContext): void {
       openPopover({
         session: face,
         seq: row.seq,
-        time: row.time,
         preview: row.text,
         anchor,
         placement: 'below',

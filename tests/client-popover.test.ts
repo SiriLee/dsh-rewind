@@ -39,7 +39,6 @@ function open(
   openPopover({
     session: fakeSession(),
     seq: 5,
-    time: 0,
     preview: 'hello',
     anchor: document.body,
     t,
@@ -164,7 +163,6 @@ describe('openPopover (CSS anchor placement)', () => {
     openPopover({
       session: fakeSession(),
       seq: 5,
-      time: 0,
       preview: 'hello',
       anchor,
       t,
@@ -183,7 +181,6 @@ describe('openPopover (CSS anchor placement)', () => {
     openPopover({
       session: fakeSession(),
       seq: 5,
-      time: 0,
       preview: 'hello',
       anchor,
       placement: 'below',
