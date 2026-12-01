@@ -31,6 +31,8 @@ src/snapshot-fs.ts      filesystem primitives: atomic JSON, streaming compares,
 src/snapshot-cleanup.ts cleanup policy + auto-sweep
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
 src/client/command-takeover.ts  command-face takeover service (ctx.dshRewind.commands)
+src/client/button-face.ts  button-face takeover service (ctx.dshRewind.buttons)
+src/client/face.ts      the ctx.dshRewind face: commands + buttons
 src/client/command-names.ts  /rewind + /undo command names
 src/client/command-conflicts.ts  host command-name ownership probe
 src/client/icon.tsx     the shared ↶ glyph (row action and command row)
@@ -47,7 +49,7 @@ src/client/marker-node.ts  chat Definition publishing the durable marker cut nod
 src/client/hidden.ts    rewind-marker cut derivation + image readers, pure
 src/client/candidates.ts  candidate row mapping, pure
 src/client/host-api.ts  v1 contract client (health, preview, commit) + internal picker candidates
-src/client/claim.ts     third-party takeover store (data-dsh-rewind-claim)
+src/client/claim.ts     third-party takeover store (full claim + button gate)
 src/client/errors.ts    contract code → dictionary key mapping
 src/client/settings-card.tsx  settings form on the bundle page (plugins.bundle.config)
 src/client/locales.ts   per-language copy registry (LocaleNamespaceMap)
@@ -98,10 +100,6 @@ Two dependency rules keep the design testable:
     the durable cut; the builder wrapper hides [target, marker] on every load,
     independent of the trigger
 ```
-
-The action takeover attribute (`data-dsh-rewind-claim`) only changes the row
-action trigger: the row action, pending retract and mode popover yield; the
-engine, commands, visibility and settings card keep working.
 
 Key invariants:
 

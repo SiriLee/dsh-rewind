@@ -154,6 +154,7 @@ This plugin deliberately stays lightweight and focused on one thing — "convers
 dsh-rewind provides the contract. Third-party DSH plugins can use dsh-rewind as their rewind engine, call its core operations through the API, and provide their own entry point.
 
 - **Action interface.** Add a button, menu entry, or picker, and design how the user resumes from the withdrawn text — refill, edit, or another flow. Claim the action interface to replace the native trigger; this plugin's controls then hide.
+- **Button-level takeover.** Take over only the row action's trigger; your own button opens the engine's panel.
 - **Commands.** Add commands that call the engine, or take over `/rewind` and `/undo`; the engine unregisters its own commands while the takeover holds.
 - **Effects.** Rewind the conversation, restore workspace files, or do both in one operation. The caller chooses the mode.
 - **Packaging.** Optionally package the engine as a component of your plugin; your plugin then hosts its configuration.

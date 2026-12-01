@@ -10,6 +10,18 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.2.2-rc.1 <0.3.0-0`
 
+### 新增功能
+
+- **第三方可以只接管消息行内的回退按钮，并打开引擎的完整面板。** `ctx.dshRewind.buttons.takeover()` 同步隐藏原生行内按钮并返回可释放的权限；自己的按钮通过 `buttons.open({ sessionId, seq, anchor })` 打开引擎面板，preview/commit/回填仍由引擎执行。`takeover()` 可选，不调用时只是新增一个入口；full claim、命令面、pending retract、可见性与配置不受影响。（#108）@SiriLee
+
+---
+
+> DSH `>=0.2.2-rc.1 <0.3.0-0` supported
+
+### New Features
+
+- **A third-party plugin can take over only the message row's rewind button and open the engine's full panel.** `ctx.dshRewind.buttons.takeover()` synchronously hides the native inline action and returns a releasable permission; the plugin's own button opens the engine panel with `buttons.open({ sessionId, seq, anchor })`, and the engine still runs preview/commit/refill. The takeover is optional (without it the button is an additional trigger), and the full claim, command face, pending retract, visibility and configuration are unaffected. (#108) @SiriLee
+
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.25.1...vNEXT
 
 ## [0.25.1] - 2026-11-30
