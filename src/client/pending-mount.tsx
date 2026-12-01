@@ -195,6 +195,8 @@ function RetractButton({ target, sessionId, deps }: {
 /** The session-scoped layer: inbox-gated refresh, scoped observer, and the portals. */
 function PendingRetractLayer({ sessionId, deps }: { sessionId: string; deps: PendingBridgeDeps }): ReactNode {
   const [targets, setTargets] = useState<readonly PendingTarget[]>(NO_TARGETS)
+  // Only the full action claim yields the retract; a button-face takeover owns
+  // the row trigger only and leaves this pending surface native.
   const claimed = useSyncExternalStore(
     deps.takeover.subscribe,
     () => deps.takeover.getSnapshot().claimed,

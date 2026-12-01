@@ -22,7 +22,7 @@ import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client
 
 import { apply, inject, type ClientContext } from '../src/client/index.ts'
 import { REWIND, UNDO } from '../src/client/command-names.ts'
-import type { RewindCommandFace } from '../src/client/command-takeover.ts'
+import type { RewindFace } from '../src/client/face.ts'
 import { closePopover, openPopover, type PopoverOptions } from '../src/client/popover.ts'
 import { isRewindInertSession } from '../src/client/rewind-flow.ts'
 import { CLASS } from '../src/client/styles.ts'
@@ -207,7 +207,6 @@ function open(session: SessionFace, t: PopoverOptions['t']): void {
   openPopover({
     session,
     seq: 5,
-    time: 0,
     preview: 'hello',
     anchor: document.body,
     t,
@@ -245,12 +244,30 @@ describe('client plugin lifecycle', () => {
   it('exposes the takeover service over the commands apply registered', async () => {
     const mounted = mountClient()
     apply(mounted.ctx)
-    const face = mounted.provided['dshRewind'] as RewindCommandFace
+    const face = mounted.provided['dshRewind'] as RewindFace
     const permission = await face.commands.takeover()
     expect(permission).not.toBeNull()
     expect(mounted.registered).toEqual([])
     permission!.dispose()
     expect([...mounted.registered].sort()).toEqual(['rewind', 'undo'])
+    mounted.dispose()
+  })
+
+  it('exposes the button takeover service and restores the trigger', () => {
+    const mounted = mountClient()
+    apply(mounted.ctx)
+    const face = mounted.provided['dshRewind'] as RewindFace
+
+    const permission = face.buttons.takeover()
+    expect(permission).not.toBeNull()
+    permission!.dispose()
+
+    const again = face.buttons.takeover()
+    expect(again).not.toBeNull()
+    again!.dispose()
+
+    // No session is bound in this harness, so the panel entry refuses.
+    expect(face.buttons.open({ sessionId: 's1', seq: 1, anchor: document.body })).toBe(false)
     mounted.dispose()
   })
 

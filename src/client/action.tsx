@@ -57,10 +57,11 @@ export function RewindActionButton({ t, titleKey, ariaKey, pending = false, onOp
 }
 
 /**
- * One row's action, gated on the live takeover claim: a third-party claimant
- * removes the button from the document, and releasing the claim restores it.
+ * One row's action, gated on the live takeover state: a full action claim or a
+ * button-face takeover removes the button from the document, and releasing
+ * either restores it.
  */
-function ClaimedRowAction(props: {
+function GatedRowAction(props: {
   readonly takeover: TakeoverStore
   readonly t: Translate
   readonly open: (anchor: HTMLElement) => void
@@ -68,17 +69,17 @@ function ClaimedRowAction(props: {
   readonly ariaKey: RewindKey
 }): ReactNode {
   const takeover = useSyncExternalStore(props.takeover.subscribe, props.takeover.getSnapshot, props.takeover.getSnapshot)
-  if (takeover.claimed) return null
+  if (takeover.buttonYield) return null
   return <RewindActionButton t={props.t} titleKey={props.titleKey} ariaKey={props.ariaKey} onOpen={props.open} />
 }
 
 /**
  * Build the A2 mount's action renderer: one button per eligible row, nothing for
- * the rest or while a third-party claim owns the action interface.
+ * the rest or while a third-party claim or button takeover owns the trigger.
  * @param t - the plugin's own translate function (the action's copy).
  * @param eligible - render-time gate: whether a row's session may offer a rewind at all.
  * @param open - opens the mode popover for one row, anchored at the button.
- * @param takeover - the live takeover claim.
+ * @param takeover - the live takeover state.
  * @returns the renderer the mount calls for every user/steering row.
  */
 export function rewindActionRenderer(
@@ -88,7 +89,7 @@ export function rewindActionRenderer(
   takeover: TakeoverStore,
 ): RowActionRenderer {
   return row => (eligible(row.sessionId) ? (
-    <ClaimedRowAction
+    <GatedRowAction
       takeover={takeover}
       t={t}
       titleKey="button.title"

@@ -39,7 +39,6 @@ function open(
   openPopover({
     session: fakeSession(),
     seq: 5,
-    time: 0,
     preview: 'hello',
     anchor: document.body,
     t,
@@ -164,7 +163,6 @@ describe('openPopover (CSS anchor placement)', () => {
     openPopover({
       session: fakeSession(),
       seq: 5,
-      time: 0,
       preview: 'hello',
       anchor,
       t,
@@ -183,7 +181,6 @@ describe('openPopover (CSS anchor placement)', () => {
     openPopover({
       session: fakeSession(),
       seq: 5,
-      time: 0,
       preview: 'hello',
       anchor,
       placement: 'below',
@@ -191,6 +188,25 @@ describe('openPopover (CSS anchor placement)', () => {
       onRewind: () => {},
     })
     expect(document.querySelector(`.${CLASS.popover}`)?.classList.contains(CLASS.popoverBelow)).toBe(true)
+  })
+})
+
+describe('openPopover (target text fallback)', () => {
+  it('fills the target line from the withdrawal when the caller gave none', async () => {
+    openPopover({
+      session: fakeSession(),
+      seq: 5,
+      preview: '',
+      anchor: document.body,
+      t,
+      previewCall: (): Promise<PreviewOutcome> => Promise.resolve({
+        kind: 'success',
+        value: { ...previewValue(), withdraw: { text: 'withdrawn text', attachments: [] } },
+      }),
+      onRewind: () => {},
+    })
+    await settle()
+    expect(document.querySelector(`.${CLASS.popoverTarget}`)?.textContent).toBe('withdrawn text')
   })
 })
 

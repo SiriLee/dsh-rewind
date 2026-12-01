@@ -18,6 +18,7 @@ mechanism visible.
 | --- | --- |
 | Replace the built-in action buttons | Render your own button and set the takeover signal. |
 | Add a trigger without replacing anything | Render your own button or menu entry; never set the signal. |
+| Use the engine panel from your own button | Call `ctx.dshRewind.buttons.open(...)`. |
 | Restore files without rewinding the conversation | Call `commit` with `mode: 'files'`. |
 | Your own target picker | List your own messages and pass each row's `seq`; the contract has no candidate query. |
 | Replace the engine's `/rewind` and `/undo` commands | Take over `ctx.dshRewind.commands` and register your own client commands. |
@@ -159,6 +160,24 @@ failure produces.
 - Users can recover the native interface with the plugin config item
   `uiOwner: self` (a file-level setting, not a settings-card toggle).
 
+### Button-level takeover
+
+To use the engine's panel with your own trigger, use
+`ctx.dshRewind.buttons` instead of setting the attribute:
+
+```ts
+const permission = ctx.dshRewind.buttons.takeover() // null: keep the native button
+ctx.dshRewind.buttons.open({ sessionId, seq, anchor: button }) // from your button
+// On release: remove your own button first, then restore the native one.
+permission?.dispose()
+```
+
+`takeover()` is optional: `open()` alone adds a trigger without hiding the native
+button. On release, remove your own button before `dispose()`. A full claim
+blocks the button takeover; [§5 of the contract](engine-v1.md) defines what each
+takeover yields. The button face is a permission, not an attribute, so there is
+no leftover claim to remove.
+
 ## Taking over the command surface
 
 A client plugin can take the engine's `/rewind` and `/undo` commands as one
@@ -264,8 +283,9 @@ off in its row, a restore-default next to each.
 Three details to get right. Turning `fileCheckpointingEnabled` off makes
 `preview.files.reason` `checkpointing-disabled`, which you should explain
 rather than report as a failure. `uiOwner` is the user's escape hatch, not a
-caller switch: the action takeover is `data-dsh-rewind-claim`, the command
-takeover is `ctx.dshRewind`. And when `health` is absent the form is
+caller switch: the full action takeover is `data-dsh-rewind-claim`, the button
+and command takeovers are `ctx.dshRewind.buttons` and
+`ctx.dshRewind.commands`. And when `health` is absent the form is
 `unavailable`; hide the controls.
 
 ## Testing your integration

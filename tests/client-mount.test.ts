@@ -91,7 +91,13 @@ function render(component: unknown, props: Props = rowProps()): HTMLElement {
 }
 
 /** A mutable takeover store for render-time claim probes. */
-function takeoverStore(initial: TakeoverSnapshot = { owner: 'auto', claim: undefined, claimed: false }): TakeoverStore & {
+function takeoverStore(initial: TakeoverSnapshot = {
+  owner: 'auto',
+  claim: undefined,
+  claimed: false,
+  buttonTaken: false,
+  buttonYield: false,
+}): TakeoverStore & {
   set(next: TakeoverSnapshot): void
 } {
   let snapshot = initial
@@ -154,7 +160,7 @@ describe('row takeover', () => {
     expect(button?.dataset['tooltip']).toBe('button.title')
     act(() => { button!.click() })
     expect(opened).toHaveLength(1)
-    expect(opened[0]!.row).toEqual({ sessionId: 's1', seq: 7, time: 1_700_000_000_000, text: ROW_TEXT })
+    expect(opened[0]!.row).toEqual({ sessionId: 's1', seq: 7, text: ROW_TEXT })
     expect(opened[0]!.anchor).toBe(button)
     dispose()
   })
@@ -359,22 +365,40 @@ describe('takeover claim', () => {
     const container = render(ledger.store[0]!.component)
     expect(rewoundButton(container)).not.toBeNull()
 
-    act(() => { takeover.set({ owner: 'auto', claim: 'my-theme', claimed: true }) })
+    act(() => { takeover.set({ owner: 'auto', claim: 'my-theme', claimed: true, buttonTaken: false, buttonYield: true }) })
     expect(rewoundButton(container)).toBeNull()
 
-    act(() => { takeover.set({ owner: 'auto', claim: undefined, claimed: false }) })
+    act(() => { takeover.set({ owner: 'auto', claim: undefined, claimed: false, buttonTaken: false, buttonYield: false }) })
     expect(rewoundButton(container)).not.toBeNull()
     dispose()
   })
 
   it('keeps the action under uiOwner self even while a claim is present', () => {
-    const takeover = takeoverStore({ owner: 'self', claim: 'my-theme', claimed: false })
+    const takeover = takeoverStore({ owner: 'self', claim: 'my-theme', claimed: false, buttonTaken: false, buttonYield: false })
     const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: rewindActionRenderer(t, () => true, () => {}, takeover),
     })
     const container = render(ledger.store[0]!.component)
+    expect(rewoundButton(container)).not.toBeNull()
+    dispose()
+  })
+
+  it('removes the row action under a button takeover and restores it on release', () => {
+    const takeover = takeoverStore()
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const dispose = installRowAction({
+      slots: ledger,
+      render: rewindActionRenderer(t, () => true, () => {}, takeover),
+    })
+    const container = render(ledger.store[0]!.component)
+    expect(rewoundButton(container)).not.toBeNull()
+
+    act(() => { takeover.set({ owner: 'auto', claim: undefined, claimed: false, buttonTaken: true, buttonYield: true }) })
+    expect(rewoundButton(container)).toBeNull()
+
+    act(() => { takeover.set({ owner: 'auto', claim: undefined, claimed: false, buttonTaken: false, buttonYield: false }) })
     expect(rewoundButton(container)).not.toBeNull()
     dispose()
   })

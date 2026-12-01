@@ -2,10 +2,10 @@
 
 dsh-rewind publishes one deliberately narrow contract for driving a rewound
 conversation and its file effect, and for taking over the action and command
-interfaces. It has three operations, one attribute and one client command-face
-service. This document is the contract: it defines the wire shape, the stable
-codes, the semantics and the invariants. Design rationale and rejected
-alternatives are not repeated here.
+interfaces. It has three operations, one attribute and two client takeover
+services: the command and button faces. This document is the contract: it
+defines the wire shape, the stable codes, the semantics and the invariants.
+Design rationale and rejected alternatives are not repeated here.
 
 This plugin still does one job: rewind a conversation in place, optionally
 restoring the files that turn changed. The contract standardizes seams that
@@ -15,8 +15,8 @@ model and no general extension point. The native client is the first caller.
 ## 1. Scope
 
 - **In scope**: `health`, `preview`, `commit`, the action takeover attribute,
-  the command-face takeover service, the effect semantics, the stable code set
-  and the version rules below.
+  the button- and command-face takeover services, the effect semantics, the
+  stable code set and the version rules below.
 - **Out of scope**: theme-specific adapters, a DSH compatibility matrix, forward
   undo, cross-session or batch rewind, permission models, MCP/tool bindings,
   host command takeover, and whether the native UI exposes a file-only action.
@@ -220,6 +220,32 @@ passes and it will actually render, and removes it on unload).
   native button, command, or this contract. The hidden span survives a page
   reload (I9). The takeover attribute only changes the trigger surface.
 
+### Button-level takeover
+
+The client half exposes `ctx.dshRewind.buttons` with `takeover()`, `open()` and
+`available()` for a button-level takeover; the attribute above remains the full
+takeover.
+
+`takeover()` is synchronous, hides only the inline rewind button (an open panel
+closes), and returns a permission whose `dispose()` removes this face's yield.
+The pending retract, commands, visibility and configuration stay native. `null`
+means the face was refused: `uiOwner: self`, a full claim, another button
+claimant, or an unloaded client half. `dispose()` is idempotent and inert after
+unload.
+
+`open()` is independent of the takeover: it takes the target's `sessionId` and
+`seq`, the caller's `anchor`, and optional `text` and `placement` (`below` by
+default), and opens the engine's panel for that target. A plugin may add a
+trigger without replacing the native one. It returns `false` when the session is
+not rewindable, the anchor is unusable, or the client half has unloaded. The
+engine owns the panel and the rewind flow; the caller owns the trigger, its
+placement and the target choice. `text` falls back to
+`preview.withdraw.text`; `available(sessionId)` is the read-only session gate.
+The face is page-level.
+
+`uiOwner: self` is checked when `takeover()` is requested, not on later setting
+changes; a held permission ends with `dispose()` or a reload.
+
 ## 6. Taking over the command surface
 
 The client half exposes `ctx.dshRewind.commands.takeover()`. It resolves with a
@@ -302,6 +328,7 @@ undone.
 | I8 | Under the same disk state, `preview.files` and the following `commit.files` describe the same change set. |
 | I9 | Withdrawn content stays hidden after a reload and is independent of the trigger (command, native button or contract). |
 | I10 | A command takeover unregisters every engine client command; `permission.dispose()` restores them, skipping names still registered by another party. |
+| I11 | A button takeover hides only the inline action and `dispose()` removes its yield; `buttons.open` uses the same panel and preview/commit/refill flow as the native row action whether or not a takeover is held. |
 
 ## 9. Integrating
 
@@ -315,6 +342,7 @@ requirements.
 | --- | --- |
 | Engine, checkpoints, restore, client commands, visibility, native UI | dsh-rewind |
 | The command-face service, its permission and restore rules | dsh-rewind |
+| The button-face service, its permission and the panel entry | dsh-rewind |
 | The trigger or command interface rendered after a takeover, its copy and its calls into this contract | the claimant |
 | This contract (fields, codes, semantics, version) | dsh-rewind |
 

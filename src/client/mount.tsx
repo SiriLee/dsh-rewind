@@ -49,8 +49,6 @@ export interface RowAction {
   readonly sessionId: string
   /** Durable log seq of the message. */
   readonly seq: number
-  /** Message time, epoch ms. */
-  readonly time: number
   /** The row's joined text — the Copy target, known only when the actions row is built. */
   readonly text: string
 }
@@ -98,9 +96,9 @@ function rendererOf(component: unknown): Renderer | undefined {
 /** Read the row's addressing fields, or undefined when the node shape is not the expected one. */
 function targetOf(props: Record<string, unknown>): Omit<RowAction, 'text'> | undefined {
   const sessionId = props['sessionId']
-  const data = (props['node'] as { readonly data?: { readonly seq?: unknown; readonly time?: unknown } } | undefined)?.data
-  if (typeof sessionId !== 'string' || typeof data?.seq !== 'number' || typeof data.time !== 'number') return undefined
-  return { sessionId, seq: data.seq, time: data.time }
+  const data = (props['node'] as { readonly data?: { readonly seq?: unknown } } | undefined)?.data
+  if (typeof sessionId !== 'string' || typeof data?.seq !== 'number') return undefined
+  return { sessionId, seq: data.seq }
 }
 
 /**
