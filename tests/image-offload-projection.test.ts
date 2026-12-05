@@ -10,9 +10,11 @@
 import { describe, expect, it } from 'vitest'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, ImageBlock } from '@deepseek-ai/dsh-llm'
-import { foldSurface, Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { imageOffloadProjection } from '@deepseek-ai/dsh-compaction-image-offload/projection'
 import { listRewindCandidates, planRewind } from '../src/rewind.ts'
+import { newSession } from './helpers.ts'
 
 const image: ImageBlock = {
   type: 'image',
@@ -27,7 +29,7 @@ const image: ImageBlock = {
 
 /** A session whose creation carries the projection definition (the live shape). */
 function createSession(id: string): Session {
-  return Session.create(SessionId(id), undefined, undefined, undefined, [imageOffloadProjection])
+  return newSession(SessionId(id), undefined, undefined, undefined, [imageOffloadProjection])
 }
 
 /** Append one human user message with an image and a text block. */
@@ -55,10 +57,10 @@ describe('image/offload message projection', () => {
     session.append('image/offload', { targets: [{ seq: source.seq, imageIndexes: [0] }] })
     const events = session.snapshotEvents()
     expect(() => foldSurface(events)).toThrow()
-    expect(() => Session.create(SessionId('image-offload-noproj'), events)).toThrow()
+    expect(() => newSession(SessionId('image-offload-noproj'), events)).toThrow()
     const folded = foldSurface(events, [imageOffloadProjection])
     expect([...folded.nodes]).toEqual([...session.surface.nodes])
-    const rebuilt = Session.create(SessionId('image-offload-rebuilt'), events, undefined, undefined, [imageOffloadProjection])
+    const rebuilt = newSession(SessionId('image-offload-rebuilt'), events, undefined, undefined, [imageOffloadProjection])
     expect([...rebuilt.surface.nodes]).toEqual([...session.surface.nodes])
   })
 

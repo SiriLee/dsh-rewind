@@ -41,8 +41,8 @@ Also in the harness repo's `docs/`: `persistence-catalog.md` (full
 
 | Interface | File |
 |---|---|
-| `Session.append`, surface validation | [packages/core/session/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/index.ts) |
-| `foldSurface`, replacement rules | [packages/core/session/src/surface.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/surface.ts) |
+| `Session.append`, surface validation | [packages/core/session-store/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session-store/src/index.ts), [packages/core/session/src/surface.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/surface.ts) |
+| `foldSurface`, replacement rules | [packages/core/session-store/src/surface.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session-store/src/surface.ts), [packages/core/session/src/surface.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/surface.ts) |
 | `SessionEventMap`, `SurfaceOp` | [packages/core/session/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/types.ts) |
 | `Session.header.version` / `SESSION_FORMAT_VERSION` | [packages/core/session/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/types.ts) |
 | `createUserMessage`, `UserMessage.id`, `MessageSource` | [packages/llm/llm/src/message.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm/src/message.ts) |

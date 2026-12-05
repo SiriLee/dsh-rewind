@@ -17,12 +17,12 @@ import { Context } from '@deepseek-ai/cordis'
 import { FileSystem, FsTargetKey, FsVersion } from '@deepseek-ai/dsh-fs'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, UserMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionSeq } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { apply } from '../src/index.ts'
 import { REWIND_MARKER_SOURCE } from '../src/rewind.ts'
 import { rewindMarkerDefinition } from '../src/client/marker-node.ts'
-import { testConfig } from './helpers.ts'
+import { newSession, testConfig } from './helpers.ts'
 
 const CAP_BYTES = 1024
 const V1 = '/api/dsh-rewind/v1'
@@ -180,7 +180,7 @@ async function createHarness(options: {
       session.append('user/message', message, { surfaceOp: 'append' })
       return { message, seq: session.snapshotEvents().at(-1)!.seq }
     },
-    session: id => Session.create(SessionId(id)),
+    session: id => newSession(SessionId(id)),
     agentFor,
     async runUserStep(session, content) {
       const message = createUserMessage({

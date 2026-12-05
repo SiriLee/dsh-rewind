@@ -16,10 +16,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { createVolatile, updateVolatile } from '@deepseek-ai/cosmokit'
-import { SESSION_FORMAT_VERSION, Session, SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION, SessionId, type Session, type UserMessage } from '@deepseek-ai/dsh-session'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { apply, Config, inject } from '../src/index.ts'
-import { testConfig, textMessage } from './helpers.ts'
+import { newSession, testConfig, textMessage } from './helpers.ts'
 
 /** A function a mount yielded; its return value is awaited on dispose. */
 type Disposer = () => unknown
@@ -163,7 +163,7 @@ describe('host mount lifecycle', () => {
   it('creates checkpoints without the fs service', async () => {
     const mounted = mount()
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = Session.create(SessionId('no-fs-session'))
+    const session = newSession(SessionId('no-fs-session'))
     const message = textMessage('first')
     expect(await preStep(mounted, session, [message])).toMatchObject({ kind: 'enter' })
     session.append('user/message', message, { surfaceOp: 'append' })
@@ -174,7 +174,7 @@ describe('host mount lifecycle', () => {
   it('creates one checkpoint per user message and adds the first-touch row to current', async () => {
     const mounted = mount({ fs: true })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = Session.create(SessionId('pipeline-session'))
+    const session = newSession(SessionId('pipeline-session'))
     const target = join(root, 'a.txt')
     await writeFile(target, 'one', 'utf8')
     const message = textMessage('first')
@@ -194,7 +194,7 @@ describe('host mount lifecycle', () => {
   it('warns (and records nothing) when a first-touch resolve fails', async () => {
     const mounted = mount({ fs: true, resolveFault: new Error('resolve failed') })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = Session.create(SessionId('resolve-fault-session'))
+    const session = newSession(SessionId('resolve-fault-session'))
     const message = textMessage('first')
     expect(await preStep(mounted, session, [message])).toMatchObject({ kind: 'enter' })
     session.append('user/message', message, { surfaceOp: 'append' })
@@ -208,10 +208,41 @@ describe('host mount lifecycle', () => {
     await mounted.dispose()
   })
 
+  it('records no first touch for a call bound to a remote environment', async () => {
+    const mounted = mount({ fs: true })
+    apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
+    const session = newSession(SessionId('remote-environment-session'))
+    const target = join(root, 'remote.txt')
+    const message = textMessage('remote')
+    expect(await preStep(mounted, session, [message])).toMatchObject({ kind: 'enter' })
+    session.append('user/message', message, { surfaceOp: 'append' })
+
+    let bodyRan = false
+    await mounted.toolHandlers.get('tools/execute')!(
+      {
+        name: 'write',
+        callId: 'call-remote',
+        arguments: { file_path: target },
+        agent: { id: 'agent-1', session },
+        signal: undefined,
+        environment: { id: 'ssh', cwd: '/remote' },
+      } as never,
+      (async () => {
+        bodyRan = true
+        return { isError: false, content: [] }
+      }) as never,
+    )
+
+    expect(bodyRan).toBe(true)
+    const checkpoints = await readCheckpoints(session)
+    expect((checkpoints[0]!['files'] as Record<string, unknown>)[target]).toBeUndefined()
+    await mounted.dispose()
+  })
+
   it('deduplicates repeated message ids in one batch', async () => {
     const mounted = mount({ fs: true })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = Session.create(SessionId('dedupe-session'))
+    const session = newSession(SessionId('dedupe-session'))
     const message = textMessage('first')
     expect(await preStep(mounted, session, [message, message])).toMatchObject({ kind: 'enter' })
     session.append('user/message', message, { surfaceOp: 'append' })
@@ -222,7 +253,7 @@ describe('host mount lifecycle', () => {
   it('creates two checkpoints for a two-message batch with identical files', async () => {
     const mounted = mount({ fs: true })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = Session.create(SessionId('batch-session'))
+    const session = newSession(SessionId('batch-session'))
     const first = textMessage('first')
     const second = textMessage('second')
     expect(await preStep(mounted, session, [first, second])).toMatchObject({ kind: 'enter' })
@@ -239,13 +270,13 @@ describe('host mount lifecycle', () => {
     const mounted = mount({ fs: true })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
 
-    const contextSession = Session.create(SessionId('context-session'))
+    const contextSession = newSession(SessionId('context-session'))
     const context = createUserMessage({ content: [{ type: 'text', text: 'context' }], source: { kind: 'runtime-context' } as never })
     expect(await preStep(mounted, contextSession, [context])).toMatchObject({ kind: 'enter' })
     contextSession.append('user/message', context, { surfaceOp: 'append' })
     expect(await readCheckpoints(contextSession)).toEqual([])
 
-    const sub = Session.create(SessionId('subagent-session'), undefined, {
+    const sub = newSession(SessionId('subagent-session'), undefined, {
       version: SESSION_FORMAT_VERSION,
       id: SessionId('subagent-session'),
       createdAt: Date.now(),
@@ -262,7 +293,7 @@ describe('host mount lifecycle', () => {
   it('creates no checkpoint when another listener rejects the step', async () => {
     const mounted = mount({ fs: true })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = Session.create(SessionId('reject-session'))
+    const session = newSession(SessionId('reject-session'))
     const message = textMessage('first')
     expect(await preStep(mounted, session, [message], 'reject')).toMatchObject({ kind: 'reject' })
     expect(await readCheckpoints(session)).toEqual([])
@@ -273,7 +304,7 @@ describe('host mount lifecycle', () => {
     const mounted = mount({ fs: true })
     const enabled = createVolatile(true)
     apply(mounted.ctx, { ...testConfig({ snapshotDir: snapRoot }), fileCheckpointingEnabled: enabled })
-    const session = Session.create(SessionId('switch-session'))
+    const session = newSession(SessionId('switch-session'))
     const first = textMessage('first')
     await preStep(mounted, session, [first])
     session.append('user/message', first, { surfaceOp: 'append' })
@@ -320,7 +351,7 @@ describe('live disable → enable round trip', () => {
 
   /** One `user/message` event, the practical auto-cleanup trigger. */
   const userMessage = (): [Session, { type: string; seq: number }] => {
-    const session = Session.create(SessionId('lifecycle-session'))
+    const session = newSession(SessionId('lifecycle-session'))
     const event = session.append('user/message', textMessage('hello'), { surfaceOp: 'append' })
     return [session, event]
   }

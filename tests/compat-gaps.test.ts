@@ -22,12 +22,12 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
-import { foldSurface } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionSeq } from '@deepseek-ai/dsh-session'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { apply as applySessionStats } from '@deepseek-ai/dsh-session-stats'
 import { TokenMeter } from '@deepseek-ai/dsh-token-meter'
-import { applyRewind, buildTurnedSession, newMeter, textMessage } from './helpers.ts'
+import { applyRewind, buildTurnedSession, newMeter, newSession, textMessage } from './helpers.ts'
 
 /** A framed turn whose assistant step reports provider usage and a request header. */
 function appendUsageTurn(session: Session, turn: number, inputTokens: number, outputTokens: number): void {
@@ -50,7 +50,7 @@ function appendUsageTurn(session: Session, turn: number, inputTokens: number, ou
 }
 
 function buildUsageSession(): Session {
-  const session = Session.create(SessionId('gap-usage'))
+  const session = newSession(SessionId('gap-usage'))
   appendUsageTurn(session, 1, 1000, 500)
   appendUsageTurn(session, 2, 2000, 900)
   return session
@@ -109,7 +109,7 @@ describe('G2 projection checkpoint (probe: SessionProjectionRegistry.checkpoint)
     // or persisted-cache restore would). A seeded rebuild appends its own
     // `session/end-seed` marker, so the watermark is measured on the rebuilt
     // log.
-    const rebuilt = Session.create(session.id, session.snapshotEvents())
+    const rebuilt = newSession(session.id, session.snapshotEvents())
     const rows = ctx.sessionProjections.checkpoint(rebuilt)
     const stats = rows.sessionStats!
     expect(stats).toBeDefined()
@@ -150,14 +150,14 @@ describe('G4 token-meter projections (probe: registry fold over a rewound log)',
     const ctx = new Context()
     new SessionProjectionRegistry(ctx)
     await ctx.plugin(TokenMeter)
-    const after = ctx.sessionProjections.snapshot(Session.create(session.id, events))
-    const before = ctx.sessionProjections.snapshot(Session.create(session.id, events.slice(0, markerSeq)))
+    const after = ctx.sessionProjections.snapshot(newSession(session.id, events))
+    const before = ctx.sessionProjections.snapshot(newSession(session.id, events.slice(0, markerSeq)))
 
     // Every registered unit folds a marker-bearing log and publishes a legal view.
     for (const key of ['contextBreakdown', 'contextPressure', 'tokenUsage'] as const) {
       expect(after.values[key]).toBeDefined()
     }
-    expect(() => JSON.stringify(ctx.sessionProjections.checkpoint(Session.create(session.id, events)))).not.toThrow()
+    expect(() => JSON.stringify(ctx.sessionProjections.checkpoint(newSession(session.id, events)))).not.toThrow()
 
     // Recorded behavior: a surface `replace` with no adjacent compaction claim
     // folds at zero delta, so none of the three figures shrinks when the rewind

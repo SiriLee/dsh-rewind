@@ -2,11 +2,11 @@
  * Reproduction of the hypothetical host-restart flow:
  *
  *   1. open plugin conversation, do a rewind;
- *   2. close & restart the host (session log replayed via `Session.create`),
+ *   2. close & restart the host (session log replayed via `newSession`),
  *      continue the conversation with a real turn;
  *   3. close & restart again, continue with a real turn, then rewind again.
  *
- * Every restart is modeled as `Session.create(id, events)` — the same
+ * Every restart is modeled as `newSession(id, events)` — the same
  * resume-preflight replay the harness performs when reloading a persisted
  * session. Each probe asserts the invariants the plugin must preserve
  * (replayability, surface consistency, step/turn structure, turn-tail
@@ -14,19 +14,19 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session } from '@deepseek-ai/dsh-session'
-import { applyRewind, appendToolTurn, appendTurn, assertTurnTailOrdering, buildTurnedSession, newMeter } from './helpers.ts'
+import type { Session } from '@deepseek-ai/dsh-session'
+import { applyRewind, appendToolTurn, appendTurn, assertTurnTailOrdering, buildTurnedSession, newMeter, newSession } from './helpers.ts'
 
 /** Restart the host: replay the log through a fresh session (resume preflight). */
 function restart(session: Session): Session {
-  return Session.create(session.id, session.snapshotEvents())
+  return newSession(session.id, session.snapshotEvents())
 }
 
 /** Probe the invariants over the current session log. */
 function probe(session: Session): void {
   // I1 replayability (token-meter + resume preflight)
   expect(() => newMeter().measure(session)).not.toThrow()
-  expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+  expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
   // I3 turn-tail ordering + step structure
   expect(() => assertTurnTailOrdering(session.snapshotEvents())).not.toThrow()
 }

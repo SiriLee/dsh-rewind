@@ -6,7 +6,7 @@
  * discovered incompatibility, not a mock artifact.
  *
  *   I1  the log stays replayable — token-meter `measure()` and
- *       `Session.create` (the resume-preflight replay) both accept a log
+ *       `newSession` (the resume-preflight replay) both accept a log
  *       that carries rewind markers and compaction checkpoints;
  *   I2  the surface stays consistent — no duplicate nodes, every surface
  *       node exists in the log, rewound targets never return, and derived
@@ -24,17 +24,17 @@ import { Context } from '@deepseek-ai/cordis'
 import { GoalId } from '@deepseek-ai/dsh-goal'
 import { foldGoal } from '@deepseek-ai/dsh-goal'
 import { foldSessionTitle } from '@deepseek-ai/dsh-session-title'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionSeq } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { apply as applySessionStats } from '@deepseek-ai/dsh-session-stats'
-import { applyRewind, assistantMessage, assertTurnTailOrdering, buildTurnedSession, newMeter, textMessage } from './helpers.ts'
+import { applyRewind, assistantMessage, assertTurnTailOrdering, buildTurnedSession, newMeter, newSession, textMessage } from './helpers.ts'
 import { planRewind } from '../src/rewind.ts'
 import { runScenario, SCENARIOS } from './scenarios.ts'
 
-/** I1: token-meter replay and resume-preflight (`Session.create`) accept the log. */
+/** I1: token-meter replay and resume-preflight (`newSession`) accept the log. */
 function assertReplayable(session: Session): void {
   expect(() => newMeter().measure(session)).not.toThrow()
-  expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+  expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
 }
 
 /** I1: compaction bookkeeping events always close (start…end pairs). */
@@ -132,7 +132,7 @@ describe('I1 log replayability (probe: token-meter + resume preflight)', () => {
     assertStepTurnStructure(session)
     // The resume preflight rebuilds the same surface, so a reloaded window hides
     // exactly the rows a live one does.
-    expect([...Session.create(session.id, session.snapshotEvents()).surface.nodes])
+    expect([...newSession(session.id, session.snapshotEvents()).surface.nodes])
       .toEqual([...session.surface.nodes])
   })
 })
@@ -180,7 +180,7 @@ describe('I4 fold-service safety (probe: stats / title / goal)', () => {
     const registry = ctx.sessionProjections
 
     // Fold the baseline log through a fresh registry cell (as a resume would).
-    const baseline = registry.snapshot(Session.create(session.id, session.snapshotEvents())).values.sessionStats!
+    const baseline = registry.snapshot(newSession(session.id, session.snapshotEvents())).values.sessionStats!
     expect(baseline.turns).toBe(2)
     expect(baseline.steps).toBe(2)
 
@@ -193,7 +193,7 @@ describe('I4 fold-service safety (probe: stats / title / goal)', () => {
     // frame — the step count stays at the real turns' steps, and the reused
     // turn number creates no phantom turn. llmMs stays non-negative and near
     // zero for the marker.
-    const after = registry.snapshot(Session.create(session.id, session.snapshotEvents())).values.sessionStats!
+    const after = registry.snapshot(newSession(session.id, session.snapshotEvents())).values.sessionStats!
     expect(after.turns).toBe(2)
     expect(after.steps).toBe(2)
     expect(after.llmMs).toBeGreaterThanOrEqual(0)
@@ -219,7 +219,7 @@ describe('I4 fold-service safety (probe: stats / title / goal)', () => {
   })
 
   it('goal fold survives a rewind marker without disturbing the admitted rounds', () => {
-    const session = Session.create(SessionId('goal-fold'))
+    const session = newSession(SessionId('goal-fold'))
     session.append('goal/change', {
       kind: 'goal/change',
       version: 1,

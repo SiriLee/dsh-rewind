@@ -8,7 +8,18 @@
  */
 import { ToolCallId, createAssistantMessage, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { AssistantMessage, UserMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
+import {
+  checkSessionLog,
+  SessionId,
+  type Session,
+  type SessionEvent,
+  type SessionHeader,
+  type SessionLogOffset,
+  type SessionMessageProjection,
+  type SessionSeq,
+} from '@deepseek-ai/dsh-session'
+import { Session as DetachedSession } from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { createVolatile } from '@deepseek-ai/cosmokit'
 import {
   CompactionId,
@@ -38,6 +49,21 @@ export function newMeter(): TokenMeter {
 
 export function textMessage(text: string): UserMessage {
   return createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
+}
+
+/**
+ * Build a detached Session over a seed log. Replaces the removed
+ * `Session.create`: validate the log, wrap it in array data, construct.
+ */
+export function newSession(
+  id: SessionId,
+  seed?: readonly SessionEvent[],
+  header?: SessionHeader,
+  inheritedEventCount?: SessionLogOffset,
+  projections?: readonly SessionMessageProjection[],
+): Session {
+  const data = new ArraySessionData(checkSessionLog(id, header, seed, inheritedEventCount, 'snapshot'))
+  return DetachedSession.fromData(data, { mode: 'create', projections })
 }
 
 export function assistantMessage(text: string): AssistantMessage {
@@ -124,7 +150,7 @@ export function appendToolTurn(session: Session, turn: number, callId: ToolCallI
 
 /** A session shaped exactly like a real harness session: two completed turns. */
 export function buildTurnedSession(): Session {
-  const session = Session.create(SessionId('compat-session'))
+  const session = newSession(SessionId('compat-session'))
   appendTurn(session, 1)
   appendTurn(session, 2)
   return session

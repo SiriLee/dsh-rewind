@@ -13,8 +13,9 @@
 import { describe, expect, it } from 'vitest'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { AssistantMessage, UserMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, type SessionEvent, type SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionEvent, type SessionSeq } from '@deepseek-ai/dsh-session'
 import { planRewind, REWIND_MARKER_SOURCE } from '../src/rewind.ts'
+import { newSession } from './helpers.ts'
 
 function textMessage(text: string): UserMessage {
   return createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
@@ -49,7 +50,7 @@ function applyRewind(session: Session, plan: ReturnType<typeof planRewind>): num
 
 /** A session with two user/assistant pairs but no turn brackets. */
 function buildSession(): Session {
-  const session = Session.create(SessionId('rewind-integration'))
+  const session = newSession(SessionId('rewind-integration'))
   session.append('user/message', textMessage('first question'), { surfaceOp: 'append' })
   session.append('assistant/message', { turn: 0, step: 0, message: assistantMessage('first answer'), stream: [] }, { surfaceOp: 'append' })
   session.append('user/message', textMessage('second question'), { surfaceOp: 'append' })
@@ -91,7 +92,7 @@ function assertTurnTailOrdering(events: readonly SessionEvent[]): void {
 
 /** A session shaped like a real harness session: two bracketed turns. */
 function buildTurnedSession(): Session {
-  const session = Session.create(SessionId('rewind-turned'))
+  const session = newSession(SessionId('rewind-turned'))
   session.append('turn/start', { turn: 1 })
   session.append('user/message', textMessage('first question'), { surfaceOp: 'append' })
   session.append('assistant/message', { turn: 1, step: 0, message: assistantMessage('first answer'), stream: [] }, { surfaceOp: 'append' })
@@ -178,7 +179,7 @@ describe('in-place rewind over a real session', () => {
   })
 
   it('withdraws the latest message end to end, then re-sends', () => {
-    const open = Session.create(SessionId('rewind-open'))
+    const open = newSession(SessionId('rewind-open'))
     open.append('user/message', textMessage('first question'), { surfaceOp: 'append' })
     open.append('user/message', textMessage('oops, sent by mistake'), { surfaceOp: 'append' })
     expect([...open.surface.nodes]).toEqual([0, 1])

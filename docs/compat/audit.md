@@ -14,7 +14,7 @@
 > does, is in [design boundaries](../boundaries.md); this file records the
 > compatibility findings against it.
 >
-> Targeted version: npm `@deepseek-ai/*@0.2.3-alpha.3` (the last verified release).
+> Targeted version: npm `@deepseek-ai/*@0.2.3-alpha.4` (the last verified release).
 > Source reference: the upstream [github.com/deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness).
 > Version alignment: see `docs/release/release.md`.
 
@@ -41,7 +41,7 @@ adapted line: a runtime outside it is refused at load rather than admitted into 
 
 | Invariant | Meaning | Probe |
 |---|---|---|
-| I1 log replayability | A rewound log passes token-meter replay and `Session.create` (the resume-preflight validation) without throwing | `compat-invariants` I1, `compact-compat` |
+| I1 log replayability | A rewound log passes token-meter replay and the SessionData construction path (`checkSessionLog` + `Session.fromData`, the resume-preflight validation) without throwing | `compat-invariants` I1, `compact-compat` |
 | I2 surface consistency | After a cut, the surface has no duplicate nodes, every node exists in the log, the withdrawn target never returns, and `deriveMessages()` is legal | `compat-invariants` I2 |
 | I3 step/turn structure | Client turn-tail ordering, unique `step/start` (real turns), no ghost turns; the `user/message` rewind marker adds no step frame | `compat-invariants` I3, `helpers.assertTurnTailOrdering` |
 | I4 fold-service safety | stats / title / goal / projection fold a marker-bearing log without throwing, with predictable values | `compat-invariants` I4, `compat-gaps` G4 |
@@ -81,10 +81,11 @@ display artifact is the Turn rail's unloaded mark; nothing else is user-visible.
 **Stance:** keep the wrapper; no DOM fallback.
 
 **U4 · Upstream issue — no plugin impact.**
-The synchronous reads are deprecated with no in-process replacement; the paged
-route exists only on the Remote surface. **Impact:** none — the plugin keeps the
-deprecated reads under the grace period and adds no index. **Stance:** none;
-revisit if the grace period ends.
+The synchronous reads are deprecated with no synchronous in-process
+replacement; an asynchronous full-range `Session.readEvents()` exists, and the
+paged route exists only on the Remote surface. **Impact:** none — the plugin
+keeps the deprecated reads under the grace period and adds no index. **Stance:**
+none; revisit if the grace period ends.
 
 **U5 · Plugin design — external-editor write, not a limitation.**
 A restore writes through plain `node:fs` with the host user's existing

@@ -24,7 +24,9 @@
 import { Context } from '@deepseek-ai/cordis'
 import { FileSystem, FsTargetKey, FsVersion } from '@deepseek-ai/dsh-fs'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
@@ -36,6 +38,12 @@ const wsDir = join(tmpRoot, 'ws')
 const snapRoot = join(tmpRoot, 'snapshots')
 const CAP_BYTES = 1024
 await mkdir(wsDir, { recursive: true })
+
+/** Build a detached Session over a seed log (replaces the removed Session.create). */
+function newSession(id, seed, header, projections) {
+  const log = checkSessionLog(id, header, seed, undefined, 'snapshot')
+  return Session.fromData(new ArraySessionData(log), { mode: 'create', projections })
+}
 
 class FakeFs extends FileSystem {
   async resolve(path, opts = {}) {
@@ -177,7 +185,7 @@ const check = (name, ok, detail) => {
 
 // 1-3. pre-step manifests, first-touch capture, preview and both-mode restore
 {
-  const session = Session.create(SessionId('verify-main'))
+  const session = newSession(SessionId('verify-main'))
   const first = await runUserStep(session, 'first')
   const file = join(wsDir, 'a.txt')
   await writeFile(file, 'original', 'utf8')
@@ -211,7 +219,7 @@ const check = (name, ok, detail) => {
 
 // 4. a running turn is cancelled and quiesced before the surface is cut
 {
-  const session = Session.create(SessionId('verify-running'))
+  const session = newSession(SessionId('verify-running'))
   const first = await runUserStep(session, 'first')
   const running = {
     id: session.id,
@@ -228,7 +236,7 @@ const check = (name, ok, detail) => {
 
 // 5. a file created after the target is deleted
 {
-  const session = Session.create(SessionId('verify-create'))
+  const session = newSession(SessionId('verify-create'))
   const first = await runUserStep(session, 'first')
   const file = join(wsDir, 'created.txt')
   await runTool(session, file, 'new')
@@ -241,7 +249,7 @@ const check = (name, ok, detail) => {
 
 // 6. a target without a checkpoint: conversation only, reported explicitly
 {
-  const session = Session.create(SessionId('verify-no-checkpoint'))
+  const session = newSession(SessionId('verify-no-checkpoint'))
   const message = createUserMessage({ content: [{ type: 'text', text: 'old' }], source: { kind: 'user' } })
   session.append('user/message', message, { surfaceOp: 'append' })
   const seq = session.snapshotEvents().at(-1).seq
@@ -255,7 +263,7 @@ const check = (name, ok, detail) => {
 
 // 7. a newer store fails the file operation closed
 {
-  const session = Session.create(SessionId('verify-newer-store'))
+  const session = newSession(SessionId('verify-newer-store'))
   const dir = join(snapRoot, session.id)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'meta.json'), JSON.stringify({ store: 9, sessionFormat: 4 }), 'utf8')
@@ -274,7 +282,7 @@ const check = (name, ok, detail) => {
 
 // 8. over-cap tracked files are skipped and reported
 {
-  const session = Session.create(SessionId('verify-cap'))
+  const session = newSession(SessionId('verify-cap'))
   const first = await runUserStep(session, 'first')
   const file = join(wsDir, 'cap.txt')
   await writeFile(file, 'ok', 'utf8')
@@ -293,7 +301,7 @@ const check = (name, ok, detail) => {
 
 // 9. a path that becomes a symlink is skipped (POSIX: Windows may refuse symlink creation)
 if (process.platform !== 'win32') {
-  const session = Session.create(SessionId('verify-link'))
+  const session = newSession(SessionId('verify-link'))
   const first = await runUserStep(session, 'first')
   const file = join(wsDir, 'link.txt')
   await writeFile(file, 'original', 'utf8')

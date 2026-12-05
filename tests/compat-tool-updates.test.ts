@@ -14,7 +14,7 @@
  * surface cuts:
  *
  *   - folding a rewind-bearing tool-update log never throws, and the log stays
- *     replayable for `Session.create`;
+ *     replayable for `newSession`;
  *   - while the update is ON the surface it is genuinely projected — the probe
  *     exercises the mechanism, not only its fallback;
  *   - once a rewind withdraws it, no `tool-addition` / `tool-removal` block
@@ -23,11 +23,11 @@
 import { describe, expect, it } from 'vitest'
 import { createDeveloperMessage, type ToolSchema } from '@deepseek-ai/dsh-llm'
 import { projectToolUpdates } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionSeq } from '@deepseek-ai/dsh-session'
 // Type-only: pulls the `tool-registry` MessageSourceMap entry the agent loop
 // uses for its tool-change developer messages.
 import type {} from '@deepseek-ai/dsh-tools'
-import { applyRewind, assistantMessage, textMessage } from './helpers.ts'
+import { applyRewind, assistantMessage, newSession, textMessage } from './helpers.ts'
 
 /** The request header every synthetic request in this probe is built under. */
 const CONFIG = { provider: 'test', model: 'test-model' } as const
@@ -53,7 +53,7 @@ function toolBlocksOf(messages: readonly { readonly role: string; readonly conte
  * @returns the live session and the rewind target seq.
  */
 function buildToolUpdateSession(): { session: Session; target: SessionSeq } {
-  const session = Session.create(SessionId('compat-tool-updates'))
+  const session = newSession(SessionId('compat-tool-updates'))
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   session.append('user/message', textMessage('question 1'), { surfaceOp: 'append' })
@@ -119,7 +119,7 @@ describe('I9 tool-update history survives a surface cut', () => {
 
     // I9b: a rewind-bearing tool-update log stays replayable (I1 scope).
     expect(() => session.toolHistory()).not.toThrow()
-    expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+    expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
   })
 
   it('keeps the declaration list complete when no route projects tool updates', () => {

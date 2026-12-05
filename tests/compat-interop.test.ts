@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ToolCallId, createAssistantMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { toolPairingBalancedAfter, toolPairingBalancedBefore } from '@deepseek-ai/dsh-compaction'
 import { RewindError, planRewind } from '../src/rewind.ts'
 import {
@@ -24,6 +24,7 @@ import {
   assertTurnTailOrdering,
   buildTurnedSession,
   newMeter,
+  newSession,
   simulateCompaction,
   textMessage,
 } from './helpers.ts'
@@ -69,7 +70,7 @@ function lastSurfaceSeqOf(session: Session, type: string): number {
 
 describe('I5 compaction interop (probe: tool-pairing balance)', () => {
   it('a cancelled-turn leftover tool-call is shadowed away by a rewind, restoring balance', () => {
-    const session = Session.create(SessionId('interop-unbalanced'))
+    const session = newSession(SessionId('interop-unbalanced'))
     appendTurn(session, 1)
     appendCancelledToolTurn(session, 2, ToolCallId('call-cancelled'))
 
@@ -91,7 +92,7 @@ describe('I5 compaction interop (probe: tool-pairing balance)', () => {
     expect(() => simulateCompaction(session, nodes[0]!, nodes[nodes.length - 1]!)).not.toThrow()
     // And the compacted log stays replayable.
     expect(() => newMeter().measure(session)).not.toThrow()
-    expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+    expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
   })
 
   it('a rewind target shadowed by a compaction checkpoint is refused (not a crash)', () => {
@@ -126,7 +127,7 @@ describe('I5 compaction interop (probe: tool-pairing balance)', () => {
     const u3 = lastSurfaceSeqOf(session, 'user/message')
     expect(() => applyRewind(session, u3)).not.toThrow()
     expect(() => newMeter().measure(session)).not.toThrow()
-    expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+    expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
   })
 
   it('a post-rewind compaction of the whole surface is legal and replayable', () => {
@@ -135,7 +136,7 @@ describe('I5 compaction interop (probe: tool-pairing balance)', () => {
     const nodes = [...session.surface.nodes]
     expect(() => simulateCompaction(session, nodes[0]!, nodes[nodes.length - 1]!)).not.toThrow()
     expect(() => newMeter().measure(session)).not.toThrow()
-    expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+    expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
   })
 
   it('R-OPENSTEP is no longer triggered: a dangling open step no longer breaks token-meter replay after a rewind', () => {
@@ -147,7 +148,7 @@ describe('I5 compaction interop (probe: tool-pairing balance)', () => {
     // threw and /compact stayed broken. The v2 user/message marker appends NO
     // step frame, so it introduces no conflicting step/start — the meter now
     // accepts the rewound log.
-    const session = Session.create(SessionId('interop-openstep'))
+    const session = newSession(SessionId('interop-openstep'))
     appendTurn(session, 1)
     session.append('turn/start', { turn: 2 })
     session.append('step/start', { turn: 2, step: 1 }) // never closed
@@ -169,13 +170,13 @@ describe('I5 compaction interop (probe: tool-pairing balance)', () => {
     // …and, without a ghost step frame, the token-meter replay accepts the
     // log (the previously-pinned R-OPENSTEP incompatibility is gone).
     expect(() => newMeter().measure(session)).not.toThrow()
-    expect(() => Session.create(session.id, session.snapshotEvents())).not.toThrow()
+    expect(() => newSession(session.id, session.snapshotEvents())).not.toThrow()
   })
 })
 
 describe('I7 client ordering (probe: turn-tail + one-start-per-step)', () => {
   it('tool turns, rewind markers and ghost steps keep client ordering legal', () => {
-    const session = Session.create(SessionId('interop-ordering'))
+    const session = newSession(SessionId('interop-ordering'))
     appendToolTurn(session, 1, ToolCallId('call-1'))
     appendTurn(session, 2)
     applyRewind(session, lastSurfaceSeqOf(session, 'user/message'))
@@ -184,12 +185,12 @@ describe('I7 client ordering (probe: turn-tail + one-start-per-step)', () => {
     expect(() => assertTurnTailOrdering(session.snapshotEvents())).not.toThrow()
   })
 
-  it('the resumed log (Session.create replay) satisfies the same ordering', () => {
-    const session = Session.create(SessionId('interop-ordering'))
+  it('the resumed log (newSession replay) satisfies the same ordering', () => {
+    const session = newSession(SessionId('interop-ordering'))
     appendToolTurn(session, 1, ToolCallId('call-1'))
     appendTurn(session, 2)
     applyRewind(session, lastSurfaceSeqOf(session, 'user/message'))
-    const resumed = Session.create(session.id, session.snapshotEvents())
+    const resumed = newSession(session.id, session.snapshotEvents())
     expect(() => assertTurnTailOrdering(resumed.snapshotEvents())).not.toThrow()
   })
 })

@@ -13,8 +13,8 @@
  * consumer path, and a probe failure surfaces a compatibility gap.
  */
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
-import { appendToolTurn, appendTurn, applyRewind, newMeter, simulateCompaction } from './helpers.ts'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { appendToolTurn, appendTurn, applyRewind, newMeter, newSession, simulateCompaction } from './helpers.ts'
 
 export type ScenarioOp =
   /** One complete conversation turn (auto turn number). */
@@ -30,7 +30,7 @@ export type ScenarioOp =
    * `rejected` in the log (the generator never crashes on a refused op).
    */
   | { kind: 'compact'; from: number; to: number }
-  /** Probe: the log must stay replayable (token-meter + Session.create resume). */
+  /** Probe: the log must stay replayable (token-meter + newSession resume). */
   | { kind: 'probe' }
 
 export interface ScenarioResult {
@@ -71,7 +71,7 @@ let callCounter = 0
  * `rejected` outcome is the plugin's decision, never the generator's guess.
  */
 export function runScenario(ops: readonly ScenarioOp[], name = 'scenario'): ScenarioResult {
-  const session = Session.create(SessionId(`compat-${name}`))
+  const session = newSession(SessionId(`compat-${name}`))
   const log: string[] = []
   for (const op of ops) {
     try {
@@ -109,7 +109,7 @@ export function runScenario(ops: readonly ScenarioOp[], name = 'scenario'): Scen
         }
         case 'probe': {
           newMeter().measure(session)
-          Session.create(session.id, session.snapshotEvents())
+          newSession(session.id, session.snapshotEvents())
           log.push('ok probe')
           break
         }
