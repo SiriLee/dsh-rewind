@@ -19,7 +19,6 @@ import type { PreviewCall, PreviewOutcome, RewindTarget } from './host-api.ts'
 import { availabilityKey, contractErrorKey } from './errors.ts'
 import type { RewindKey } from './locales.ts'
 import { rewindLog } from './log.ts'
-import { guardPlacement } from './placement-guard.ts'
 import { CLASS } from './styles.ts'
 
 type Translate = (key: RewindKey, params?: Record<string, unknown>) => string
@@ -291,13 +290,11 @@ function mountShell(root: HTMLElement, anchor: HTMLElement, onKeyDown: (event: K
     : `${previousList} ${anchorName}`
   anchor.style.setProperty('anchor-name', ownAnchorName)
   root.style.setProperty('position-anchor', anchorName)
-  const recheckPlacement = guardPlacement(root, anchor, placement)
 
   /** Re-check the anchor after a content render; CSS owns placement. */
   const recheck = (): void => {
     if (!root.isConnected) return
     if (!anchor.isConnected && popoverEl === root) closePopover()
-    recheckPlacement()
   }
 
   const onPointerDown = (event: PointerEvent): void => {

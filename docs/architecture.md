@@ -43,7 +43,6 @@ src/client/pending.ts   pending-steering bubble ↔ inbox next-step (user-source
 src/client/retract.ts   pending retract: queue removal + composer refill
 src/client/rewind-flow.ts  preview → commit + composer refill
 src/client/popover.ts   mode-selection popover, plus the pending-retract confirm
-src/client/placement-guard.ts  Firefox viewport guard for CSS-anchor placement
 src/client/visibility.ts  snapshot-level hidden span (wraps the chat builder)
 src/client/marker-node.ts  chat Definition publishing the durable marker cut node
 src/client/hidden.ts    rewind-marker cut derivation + image readers, pure
