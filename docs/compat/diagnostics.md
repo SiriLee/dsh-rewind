@@ -38,7 +38,7 @@ console filter:
 | `preview` | The preview transport behind the mode popover and the internal `/rewind` candidate read (request failure, invalid result, timeout, or an unexpected fault while rendering the panel) |
 | `commit` | The commit transport after confirmation (request failure, invalid result, or timeout) |
 | `claim` | Third-party takeover observation (claim injection/subscription failures) |
-| `action` | Per-message action mount and click issues (e.g. no session binding, or a failed action render) |
+| `action` | Per-message action issues on either seat (official slot entry or steering takeover), e.g. no session binding or a failed action render |
 | `retract` | The pending-steering retract path (the remove lost the race, or the remove threw) |
 | `visibility` | The Chat-snapshot visibility wrapper (install probe, subscription, or rebuild failures) |
 | `settings` | The snapshot-cleanup settings card |
