@@ -15,7 +15,7 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Session, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 import { REWIND_MARKER_CONTENT, REWIND_MARKER_SOURCE } from './marker.ts'
 import { isHumanUserMessageEvent, planRewind, RewindError, type RewindPlan } from './rewind.ts'
 import {
@@ -120,10 +120,15 @@ export interface RewindEngineDeps {
   log?(message: string): void
 }
 
+/** The event at one log position; `seq` indexes the log directly (the seq = log.length contiguity contract). */
+function eventAt(session: Session, seq: number): SessionEvent | undefined {
+  const event = session.snapshotEvents()[seq]
+  return event?.seq === seq ? event : undefined
+}
+
 /** The target's `user/message` id, or undefined when the event is not one. */
 export function targetMessageIdOf(session: Session, targetSeq: number): string | undefined {
-  // `seq` indexes the log directly (the seq = log.length contiguity contract).
-  const event = session.snapshotEvents()[targetSeq]
+  const event = eventAt(session, targetSeq)
   return event?.type === 'user/message' ? event.data.id : undefined
 }
 
@@ -231,7 +236,7 @@ class EngineFailureError extends Error {
 
 /** Read the target message's withdrawable content (text plus non-text blocks). */
 function withdrawOf(session: Session, targetSeq: number): Withdraw {
-  const event = session.snapshotEvents().find(candidate => candidate.seq === targetSeq)
+  const event = eventAt(session, targetSeq)
   if (event?.type !== 'user/message') {
     throw new EngineFailureError('target-missing', `no user message at seq ${targetSeq}`)
   }
@@ -357,7 +362,7 @@ export class RewindEngine {
 
   /** Resolve one seq to its human user message, or `target-missing`. */
   private targetEventOf(session: Session, seq: number): void {
-    const event = session.snapshotEvents().find(candidate => candidate.seq === seq)
+    const event = eventAt(session, seq)
     if (event === undefined || !isHumanUserMessageEvent(event)) {
       throw new EngineFailureError('target-missing', `no human user message at seq ${seq}`)
     }
