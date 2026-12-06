@@ -31,15 +31,15 @@ import {
 } from './candidates.ts'
 import { closePopover, openPopover } from './popover.ts'
 import { installChatViewVisibility } from './visibility.ts'
-import { installRowAction, type RowAction, type SlotLedger } from './mount.tsx'
-import { rewindActionRenderer } from './action.tsx'
+import { installRowAction, type SlotLedger } from './mount.tsx'
+import { rewindActionRenderer, rewindSlotEntry } from './action.tsx'
 import { createPendingBridge } from './pending-mount.tsx'
 import { composerSurface, isRewindInertSession, runRewindAndFill, writeComposer } from './rewind-flow.ts'
 import type { MessageImageRef } from './hidden.ts'
 import { createCommandFace } from './command-takeover.ts'
 import { CommandConflicts } from './command-conflicts.ts'
 import { REWIND, REWIND_COMMANDS, type RewindCommand } from './command-names.ts'
-import { candidatesOverApi, previewOverApi } from './host-api.ts'
+import { candidatesOverApi, previewOverApi, type RewindTarget } from './host-api.ts'
 import { contractErrorKey } from './errors.ts'
 import { createButtonFace } from './button-face.ts'
 import { createTakeoverStore, type UiOwner } from './claim.ts'
@@ -79,6 +79,9 @@ const NS = 'rewind'
 
 /** The harness-declared session slot the pending layer mounts through (renders portals only). */
 const HEADER_ACTIONS_SLOT = 'conversation.session.header.actions'
+
+/** The official per-message action seat on durable user rows. */
+const USER_ACTIONS_SLOT = 'conversation.chat.user-actions'
 
 /** The complete durable image reference the session face's image read verifies. */
 type DurableImageRef = Parameters<SessionFace['readAttachment']>[0]
@@ -469,7 +472,7 @@ export function apply(ctx: ClientContext): void {
         if (candidate === undefined) return
         openPopover({
           session: face,
-          seq: candidate.seq,
+          target: candidate.seq,
           preview: candidate.preview,
           anchor: composerAnchor(face.sessionId),
           t,
@@ -502,29 +505,34 @@ export function apply(ctx: ClientContext): void {
     // ---- per-message rewind action (a child of the official actions row) ----
     /**
      * Open the mode popover for one row, anchored at its action button.
+     * @param sessionId - the session rendering the target row.
+     * @param target - the target message: its log seq, or its durable message id.
+     * @param preview - the target's text when the caller knows it (popover seed).
      * @returns whether the panel opened; a missing session is the only refusal.
      */
     const openRewindFor = (
-      row: RowAction,
+      sessionId: string,
+      target: RewindTarget,
       anchor: HTMLElement,
+      preview = '',
       placement: 'above' | 'below' = 'below',
     ): boolean => {
-      const face = sessionOf(row.sessionId)
+      const face = sessionOf(sessionId)
       if (face === undefined) {
         rewindLog.warn('action', 'rewind action clicked with no session binding')
         return false
       }
       openPopover({
         session: face,
-        seq: row.seq,
-        preview: row.text,
+        target,
+        preview,
         anchor,
         placement,
         t,
         checkpointingEnabled: checkpointingEnabled(),
         previewCall: previewOverApi,
         focusComposer,
-        onRewind: mode => { void runRewindAndFill(face, row.seq, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
+        onRewind: mode => { void runRewindAndFill(face, target, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
       })
       return true
     }
@@ -534,11 +542,7 @@ export function apply(ctx: ClientContext): void {
       open: input => {
         if (!canRewindIn(input.sessionId)) return false
         if (!(input.anchor instanceof HTMLElement) || !input.anchor.isConnected) return false
-        return openRewindFor(
-          { sessionId: input.sessionId, seq: input.seq, text: input.text ?? '' },
-          input.anchor,
-          input.placement,
-        )
+        return openRewindFor(input.sessionId, input.seq, input.anchor, input.text ?? '', input.placement)
       },
       available: canRewindIn,
       readOwner,
@@ -562,10 +566,31 @@ export function apply(ctx: ClientContext): void {
     try {
       yield installRowAction({
         slots: ctx.slots as unknown as SlotLedger,
-        render: rewindActionRenderer(t, canRewindIn, openRewindFor, takeover),
+        render: rewindActionRenderer(
+          t,
+          canRewindIn,
+          (row, anchor) => { openRewindFor(row.sessionId, row.seq, anchor, row.text) },
+          takeover,
+        ),
       })
     } catch (error) {
       rewindLog.error('action', 'rewind action mount failed', error)
+    }
+
+    // The official user-row action seat: registered by id, so a duplicate
+    // bundle replaces its own entry instead of adding a second button.
+    try {
+      yield slots.inject(USER_ACTIONS_SLOT, () => slots.register(
+        { name: USER_ACTIONS_SLOT, id: 'dsh-rewind' },
+        rewindSlotEntry(
+          t,
+          canRewindIn,
+          (target, anchor) => { openRewindFor(target.sessionId, target.messageId, anchor) },
+          takeover,
+        ),
+      ))
+    } catch (error) {
+      rewindLog.error('action', 'rewind action slot registration failed', error)
     }
 
     // ---- pending (unclaimed) steering retract ----

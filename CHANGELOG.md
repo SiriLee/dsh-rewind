@@ -8,7 +8,7 @@ and the release steps are documented in
 
 ## [Unreleased]
 
-> 适配 DSH `>=0.2.2-rc.1 <0.3.0-0`
+> 适配 DSH `>=0.2.3-alpha.4 <0.3.0-0`（内测版）
 
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.26.0...vNEXT
 

@@ -36,6 +36,7 @@ import {
   CONTRACT_VERSION,
   ensureStoreSession,
   RewindEngine,
+  seqOfUserMessage,
   storeSessionOf,
   type FilesCommit,
 } from './engine.ts'
@@ -379,15 +380,37 @@ function createContractHandlers(deps: ContractRouteDeps): {
 
   const health: RewindFetchHandler = async () => contractSuccess({ contract: CONTRACT_VERSION })
 
+  /**
+   * Resolve a v1 payload's target: exactly one of `seq` or `messageId`. The
+   * official user-action slot addresses a message by identity, so the host
+   * owns the id-to-seq lookup.
+   */
+  const targetSeqOf = (payload: Record<string, unknown>, session: Session): number | Response => {
+    const seq = payload['seq']
+    const messageId = payload['messageId']
+    if (seq !== undefined) {
+      if (messageId !== undefined) return contractFailure('bad-request', 'give seq or messageId, not both')
+      if (typeof seq !== 'number' || !Number.isSafeInteger(seq)) {
+        return contractFailure('bad-request', 'seq must be an integer')
+      }
+      return seq
+    }
+    if (typeof messageId !== 'string' || messageId.length === 0) {
+      return contractFailure('bad-request', 'either seq or messageId is required')
+    }
+    const resolved = seqOfUserMessage(session, messageId)
+    return resolved === undefined
+      ? contractFailure('target-missing', `no user message with id ${messageId}`)
+      : resolved
+  }
+
   const preview: RewindFetchHandler = async (request) => {
     const parsed = await readContractPayload(request)
     if (!parsed.ok) return parsed.response
     const agent = agentOf(parsed.payload)
     if (agent instanceof Response) return agent
-    const seq = parsed.payload['seq']
-    if (typeof seq !== 'number' || !Number.isSafeInteger(seq)) {
-      return contractFailure('bad-request', 'seq must be an integer')
-    }
+    const seq = targetSeqOf(parsed.payload, agent.session)
+    if (seq instanceof Response) return seq
     const result = await deps.engine.preview({ session: agent.session, seq })
     if (!result.ok) {
       if (result.code === 'internal') deps.logError(`[dsh-rewind] preview failed: ${result.message}`)
@@ -408,12 +431,10 @@ function createContractHandlers(deps: ContractRouteDeps): {
     if (!parsed.ok) return parsed.response
     const agent = agentOf(parsed.payload)
     if (agent instanceof Response) return agent
-    const seq = parsed.payload['seq']
+    const seq = targetSeqOf(parsed.payload, agent.session)
+    if (seq instanceof Response) return seq
     const headSeq = parsed.payload['headSeq']
     const mode = parsed.payload['mode']
-    if (typeof seq !== 'number' || !Number.isSafeInteger(seq)) {
-      return contractFailure('bad-request', 'seq must be an integer')
-    }
     if (typeof headSeq !== 'number' || !Number.isSafeInteger(headSeq)) {
       return contractFailure('bad-request', 'headSeq must be an integer')
     }

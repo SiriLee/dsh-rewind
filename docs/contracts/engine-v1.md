@@ -61,6 +61,8 @@ POST /api/dsh-rewind/v1/preview
 { "sessionId": "…", "seq": 42 }
 ```
 
+`seq` may be replaced by `messageId`; give exactly one (the host resolves it).
+
 ```json
 {
   "headSeq": 137,
@@ -120,6 +122,8 @@ POST /api/dsh-rewind/v1/commit
 { "sessionId": "…", "seq": 42, "headSeq": 137, "mode": "both" }
 ```
 
+Exactly one of `seq` and `messageId`.
+
 ```json
 {
   "conversation": { "rewound": true },
@@ -173,9 +177,9 @@ The set is closed for v1. All seven are reachable and tested.
 
 | Code | HTTP | Meaning | Caller action |
 | --- | --- | --- | --- |
-| `bad-request` | 400 | Missing field, non-integer `seq`/`headSeq`, invalid `mode`, or the body is not JSON. | Fix the request. |
+| `bad-request` | 400 | Missing or conflicting `seq`/`messageId`, non-integer `seq`/`headSeq`, invalid `mode`, or the body is not JSON. | Fix the request. |
 | `session-not-found` | 404 | No live agent is attached to `sessionId`. | Open the session. |
-| `target-missing` | 404 | `seq` is not a rewindable human user message (unknown, not human, or cut from the current surface). | Choose another target. |
+| `target-missing` | 404 | The target (`seq`, or a `messageId` that resolves to none) is not a rewindable human user message (unknown, not human, or cut from the surface). | Choose another target. |
 | `head-changed` | 409 | The session head differs from `headSeq`. | Preview again. |
 | `turn-running` | 409 | The turn is still running for this mode. | Stop the turn, then retry. |
 | `commit-in-flight` | 409 | Another commit owns this session. | Retry later. |

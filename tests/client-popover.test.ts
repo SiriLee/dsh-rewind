@@ -38,7 +38,7 @@ function open(
 ): void {
   openPopover({
     session: fakeSession(),
-    seq: 5,
+    target: 5,
     preview: 'hello',
     anchor: document.body,
     t,
@@ -162,7 +162,7 @@ describe('openPopover (CSS anchor placement)', () => {
     const setAnchorName = vi.spyOn(anchor.style, 'setProperty')
     openPopover({
       session: fakeSession(),
-      seq: 5,
+      target: 5,
       preview: 'hello',
       anchor,
       t,
@@ -180,7 +180,7 @@ describe('openPopover (CSS anchor placement)', () => {
     document.body.append(anchor)
     openPopover({
       session: fakeSession(),
-      seq: 5,
+      target: 5,
       preview: 'hello',
       anchor,
       placement: 'below',
@@ -195,7 +195,7 @@ describe('openPopover (target text fallback)', () => {
   it('fills the target line from the withdrawal when the caller gave none', async () => {
     openPopover({
       session: fakeSession(),
-      seq: 5,
+      target: 5,
       preview: '',
       anchor: document.body,
       t,

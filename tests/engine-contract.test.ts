@@ -353,6 +353,32 @@ describe('v1 preview', () => {
     expect(withdraw['attachments']).toEqual([{ type: 'image', attachment }])
   })
 
+  it('resolves a durable message id to the same target as its seq', async () => {
+    const h = await harness()
+    const session = h.session('preview-message-id')
+    const first = await h.runUserStep(session, 'by identity')
+    const { status, result } = await h.api(`${V1}/preview`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: session.id, messageId: first.message.id }),
+    })
+    expect(status).toBe(200)
+    expect(valueOf(result)['withdraw']).toEqual({ text: 'by identity', attachments: [] })
+  })
+
+  it('reports target-missing for an unknown message id', async () => {
+    const h = await harness()
+    const session = h.session('preview-unknown-id')
+    h.appendUser(session)
+    const { status, result } = await h.api(`${V1}/preview`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: session.id, messageId: 'no-such-message' }),
+    })
+    expect(status).toBe(404)
+    expect(errorCode(result)).toBe('target-missing')
+  })
+
   it('is read-only and repeatable', async () => {
     const h = await harness()
     const session = h.session('preview-repeat')
@@ -441,6 +467,20 @@ describe('v1 commit', () => {
     expect(valueOf(result)).toEqual({ conversation: { rewound: true } })
     expect(hasMarker(session)).toBe(true)
     expect(await readFile(file, 'utf8')).toBe('external')
+  })
+
+  it('accepts a durable message id instead of a seq', async () => {
+    const h = await harness()
+    const session = h.session('commit-message-id')
+    const first = await h.runUserStep(session, 'first')
+    const { status, result } = await h.commit(session, {
+      messageId: first.message.id,
+      headSeq: session.seq - 1,
+      mode: 'conversation',
+    })
+    expect(status).toBe(200)
+    expect(valueOf(result)).toEqual({ conversation: { rewound: true } })
+    expect(hasMarker(session)).toBe(true)
   })
 
   it('files mode restores the workspace and appends no event', async () => {
@@ -835,6 +875,7 @@ describe('v1 error codes', () => {
       [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seq: first.seq }) }],
       [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id }) }],
       [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: 1.5 }) }],
+      [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, messageId: first.message.id }) }],
       [`${V1}/commit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, headSeq: 0 }) }],
       [`${V1}/commit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, headSeq: 0, mode: 'chat' }) }],
     ]

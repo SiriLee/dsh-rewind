@@ -206,7 +206,7 @@ function fakeSession(): SessionFace {
 function open(session: SessionFace, t: PopoverOptions['t']): void {
   openPopover({
     session,
-    seq: 5,
+    target: 5,
     preview: 'hello',
     anchor: document.body,
     t,
@@ -230,13 +230,14 @@ describe('client plugin lifecycle', () => {
   it('registers the configuration card, the pending bridge and both client commands', () => {
     const mounted = mountClient()
     apply(mounted.ctx)
-    // The durable action is not a slot entry (it lives in the official rows via
-    // the component takeover). The two registrations are the configuration card
-    // and the zero-UI bridge that mounts the pending retract layer.
+    // The durable user action is the official slot entry; the steering row is
+    // still a component takeover, and the zero-UI bridge mounts the pending
+    // retract layer.
     expect(mounted.slotEntries.map(entry => entry.name))
-      .toEqual(['plugins.bundle.config', 'conversation.session.header.actions'])
+      .toEqual(['plugins.bundle.config', 'conversation.chat.user-actions', 'conversation.session.header.actions'])
     expect(mounted.slotEntries[0]?.key).toBe('dsh-rewind-plugin')
-    expect(mounted.slotEntries[1]?.id).toBe('dsh-rewind-pending')
+    expect(mounted.slotEntries[1]?.id).toBe('dsh-rewind')
+    expect(mounted.slotEntries[2]?.id).toBe('dsh-rewind-pending')
     expect([...mounted.registered].sort()).toEqual(['rewind', 'undo'])
     mounted.dispose()
   })
@@ -317,14 +318,14 @@ describe('client plugin lifecycle', () => {
       },
       dismiss: () => {},
     }
-    const officialUser = (): null => null
-    const nodes: FakeNodeEntry[] = [{ component: officialUser, options: { key: 'user' } }]
+    const officialSteering = (): null => null
+    const nodes: FakeNodeEntry[] = [{ component: officialSteering, options: { key: 'steering' } }]
     const mounted = mountClient(nodes, { commandUi: conflict })
     expect(() => { apply(mounted.ctx) }).not.toThrow()
     expect([...attempted].sort()).toEqual(['rewind', 'undo'])
     expect(accepted).toEqual(['undo'])
     // One refused registration must not stop the row takeover that follows.
-    expect(nodes[0]!.component).not.toBe(officialUser)
+    expect(nodes[0]!.component).not.toBe(officialSteering)
     expect(mounted.slotEntries.map(entry => entry.name)).toEqual(
       expect.arrayContaining([
         'plugins.bundle.config',
@@ -335,10 +336,9 @@ describe('client plugin lifecycle', () => {
     mounted.dispose()
   })
 
-  it('takes over the user and steering row renderers and restores them on unload', () => {
-    // The A2 action is a child of the official actions row, so the plugin
-    // replaces the two row component identities in the ledger — and must give
-    // them back exactly, leaving other kinds alone.
+  it('takes over only the steering row renderer and restores it on unload', () => {
+    // Durable user rows use the official action slot; the steering row still
+    // needs the component takeover, which must be given back exactly.
     const officialUser = (): null => null
     const officialSteering = (): null => null
     const assistant = (): null => null
@@ -349,7 +349,6 @@ describe('client plugin lifecycle', () => {
     ]
     const mounted = mountClient(nodes)
     apply(mounted.ctx)
-    expect(nodes[0]!.component).not.toBe(officialUser)
     expect(nodes[2]!.component).not.toBe(officialSteering)
     expect(nodes[1]!.component).toBe(assistant)
     mounted.dispose()
@@ -376,7 +375,7 @@ describe('client plugin lifecycle', () => {
     // The end-to-end wiring of the new surface: takeover -> render -> click ->
     // the same popover the `/rewind` flow opens, carrying this row's target.
     vi.spyOn(console, 'warn').mockReturnValue(undefined)
-    const nodes: FakeNodeEntry[] = [{ component: officialRow, options: { key: 'user' } }]
+    const nodes: FakeNodeEntry[] = [{ component: officialRow, options: { key: 'steering' } }]
     const mounted = mountClient(nodes)
     // The row's props name its session; the action resolves the live face.
     ;(mounted.ctx.sessions as unknown as { binding: (id: string) => unknown }).binding =

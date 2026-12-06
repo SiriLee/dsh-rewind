@@ -30,7 +30,7 @@ The plugin targets one channel and reads the targeted version's shape only (no
 | Client composer refill | `conversation.input.setDraft` facade, else the `[data-composer-input]` DOM fill |
 | Client image restore | `SessionFace.readAttachment` (complete `ImageAttachmentRef`) + `conversation.createDrafts(..., uploadImages)` |
 | Client settings card | entry form via `ctx.configForms.get(entryId)` (`plugins.bundle.config`) |
-| Client message action | default-priority chat-node entry takeover (row `actions` prop + `extraActions`); pending bubbles matched in the session DOM |
+| Client message action | user rows via the official `conversation.chat.user-actions` slot (owner `messageId`; host resolves seq); steering rows via default-priority chat-node entry takeover (row `actions` + `extraActions`); pending bubbles matched in the session DOM |
 
 **Admission.** DSH reads `engines.dsh` alone when a manifest declares it, and the
 `@deepseek-ai/dsh-*` peers only when it does not (both under `includePrerelease`), re-checking
@@ -65,12 +65,12 @@ so a cut is a visible user turn with the constant `(empty message)` placeholder
 no behavioral side effect. **Stance:** no compensation; old marker shapes stay
 readable.
 
-**U2 · Upstream inconsistency — no user-row action slot; maintenance watch.**
-Assistant rows have `conversation.chat.assistant-actions`; user / steering rows
-have no counterpart, and an unread steering bubble has no component at all.
-**Impact:** none on behavior — the durable action is injected through the row
-entry's own `component` and `actions` row, closer to the official path and
-lighter than a DOM pass. **Stance:** keep the takeover.
+**U2 · Upstream gap — no action seat on steering rows; maintenance watch.**
+Durable user rows have `conversation.chat.user-actions` and the plugin seats its
+action there. Steering rows have no counterpart, and an unread steering bubble
+is not a slot entry. **Impact:** none — the user action no longer depends on the
+row component; steering keeps the takeover, pending keeps the DOM layer.
+**Stance:** slot for user rows; takeover/DOM elsewhere.
 
 **U3 · Upstream constraint — private seam, maintenance watch.**
 `isVisibleChatNode` drives order, grouping, turn navigation and presentation but

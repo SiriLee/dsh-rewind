@@ -20,7 +20,7 @@ mechanism visible.
 | Add a trigger without replacing anything | Render your own button or menu entry; never set the signal. |
 | Use the engine panel from your own button | Call `ctx.dshRewind.buttons.open(...)`. |
 | Restore files without rewinding the conversation | Call `commit` with `mode: 'files'`. |
-| Your own target picker | List your own messages and pass each row's `seq`; the contract has no candidate query. |
+| Your own target picker | List your own messages and pass each row's `seq`, or the durable `messageId` from the official user-action slot; the contract has no candidate query. |
 | Replace the engine's `/rewind` and `/undo` commands | Take over `ctx.dshRewind.commands` and register your own client commands. |
 
 ## The minimum
@@ -71,7 +71,8 @@ async function rewindTo(sessionId, seq, { files = false } = {}, retry = true) {
 ```
 
 Where `seq` comes from: the `seq` on the chat-snapshot node of the user message
-you are acting on. There is no contract operation that lists targets.
+you are acting on, or the durable `messageId` from the official user-action slot
+(the host resolves it). There is no contract operation that lists targets.
 
 ## Recipes
 
@@ -121,9 +122,9 @@ telling the user about:
 ### Your own picker
 
 List the messages you can address (for example the rows in your own UI), take
-each row's `seq`, and call `preview`/`commit`. A target must be a human user
-message that is currently on the model-visible surface; anything else is
-`target-missing`.
+each row's `seq` (or the slot's `messageId`), and call `preview`/`commit`. A
+target must be a human user message on the model-visible surface; anything else
+is `target-missing`.
 
 ## Turning failures into copy
 

@@ -36,8 +36,8 @@ src/client/face.ts      the ctx.dshRewind face: commands + buttons
 src/client/command-names.ts  /rewind + /undo command names
 src/client/command-conflicts.ts  host command-name ownership probe
 src/client/icon.tsx     the shared ↶ glyph (row action and command row)
-src/client/action.tsx   the ↶ button both mount paths share
-src/client/mount.tsx    durable-row action: takes over the user/steering renderer
+src/client/action.tsx   the ↶ button the slot entry and steering takeover share
+src/client/mount.tsx    steering-row action: takes over the renderer
 src/client/pending-mount.tsx  unclaimed-steering retract layer
 src/client/pending.ts   pending-steering bubble ↔ inbox next-step (user-sourced) matching, pure
 src/client/retract.ts   pending retract: queue removal + composer refill

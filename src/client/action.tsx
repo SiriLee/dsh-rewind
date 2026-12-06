@@ -74,27 +74,48 @@ function GatedRowAction(props: {
 }
 
 /**
- * Build the A2 mount's action renderer: one button per eligible row, nothing for
- * the rest or while a third-party claim or button takeover owns the trigger.
- * @param t - the plugin's own translate function (the action's copy).
- * @param eligible - render-time gate: whether a row's session may offer a rewind at all.
- * @param open - opens the mode popover for one row, anchored at the button.
- * @param takeover - the live takeover state.
- * @returns the renderer the mount calls for every user/steering row.
+ * One gated button for an eligible session, nothing otherwise or while a
+ * third-party claim or button takeover owns the trigger.
  */
+function gatedEntry<P extends { readonly sessionId: string }>(
+  t: Translate,
+  eligible: (sessionId: string) => boolean,
+  open: (props: P, anchor: HTMLElement) => void,
+  takeover: TakeoverStore,
+): (props: P) => ReactNode {
+  return props => (eligible(props.sessionId) ? (
+    <GatedRowAction
+      takeover={takeover}
+      t={t}
+      titleKey="button.title"
+      ariaKey="button.aria"
+      open={anchor => open(props, anchor)}
+    />
+  ) : null)
+}
+
+/** The A2 mount's action renderer (the steering row it takes over). */
 export function rewindActionRenderer(
   t: Translate,
   eligible: (sessionId: string) => boolean,
   open: (row: RowAction, anchor: HTMLElement) => void,
   takeover: TakeoverStore,
 ): RowActionRenderer {
-  return row => (eligible(row.sessionId) ? (
-    <GatedRowAction
-      takeover={takeover}
-      t={t}
-      titleKey="button.title"
-      ariaKey="button.aria"
-      open={anchor => open(row, anchor)}
-    />
-  ) : null)
+  return gatedEntry(t, eligible, open, takeover)
+}
+
+/** One durable user message addressed by the official user-action slot. */
+export interface UserActionTarget {
+  readonly sessionId: string
+  readonly messageId: string
+}
+
+/** The official `conversation.chat.user-actions` entry (durable message id). */
+export function rewindSlotEntry(
+  t: Translate,
+  eligible: (sessionId: string) => boolean,
+  open: (target: UserActionTarget, anchor: HTMLElement) => void,
+  takeover: TakeoverStore,
+): (props: UserActionTarget) => ReactNode {
+  return gatedEntry(t, eligible, open, takeover)
 }
