@@ -19,7 +19,6 @@ import type { PreviewCall, PreviewOutcome, RewindTarget } from './host-api.ts'
 import { availabilityKey, contractErrorKey } from './errors.ts'
 import type { RewindKey } from './locales.ts'
 import { rewindLog } from './log.ts'
-import { guardPlacement } from './placement-guard.ts'
 import { CLASS } from './styles.ts'
 
 type Translate = (key: RewindKey, params?: Record<string, unknown>) => string
@@ -281,7 +280,12 @@ interface PopoverShell {
  * anchor-name lifecycle.
  */
 function mountShell(root: HTMLElement, anchor: HTMLElement, onKeyDown: (event: KeyboardEvent) => void, placement: 'above' | 'below' = 'above'): PopoverShell {
-  if (placement === 'below') root.classList.add(CLASS.popoverBelow)
+  if (placement === 'below') {
+    root.classList.add(CLASS.popoverBelow)
+    // The below side shifts the above geometry down by the panel's own height.
+    // Its trigger height plus both 4px gaps position the shifted panel.
+    root.style.setProperty('--dsh-rewind-below-shift', `${Math.round(anchor.getBoundingClientRect().height) + 8}px`)
+  }
   const anchorName = `--dsh-rewind-popover-${++anchorSequence}`
   const previousAnchorName = anchor.style.getPropertyValue('anchor-name')
   const previousPriority = anchor.style.getPropertyPriority('anchor-name')
@@ -291,13 +295,11 @@ function mountShell(root: HTMLElement, anchor: HTMLElement, onKeyDown: (event: K
     : `${previousList} ${anchorName}`
   anchor.style.setProperty('anchor-name', ownAnchorName)
   root.style.setProperty('position-anchor', anchorName)
-  const recheckPlacement = guardPlacement(root, anchor, placement)
 
   /** Re-check the anchor after a content render; CSS owns placement. */
   const recheck = (): void => {
     if (!root.isConnected) return
     if (!anchor.isConnected && popoverEl === root) closePopover()
-    recheckPlacement()
   }
 
   const onPointerDown = (event: PointerEvent): void => {
