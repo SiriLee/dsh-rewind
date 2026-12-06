@@ -92,28 +92,12 @@ export const STYLE = `
   min-height: 0;
   margin: 0;
 }
-/* Below-first mirror of the official fallback order: same-side wide, opposite
-   anchored, opposite wide (the official window rule), tall, viewport. */
+/* Below keeps the official above geometry and shifts the panel down by its own
+   height. The anchor-derived inset stays on the bottom edge, the one an
+   over-constrained fixed box discards, so the engine's anchor resolution can
+   never move the panel off the top of the viewport. */
 .dsh-rewind-popover.dsh-rewind-popover-below {
-  top: calc(anchor(bottom) + 4px);
-  bottom: 12px;
-  align-self: start;
-  position-try-fallbacks: --dsh-rewind-below-window, --dsh-rewind-below-opposite, --dsh-rewind-window, --dsh-rewind-tall, --dsh-rewind-viewport;
-}
-@position-try --dsh-rewind-below-window {
-  position-area: none;
-  top: calc(anchor(bottom) + 4px);
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
-  margin: 0;
-  align-self: start;
-  justify-self: safe end;
-}
-@position-try --dsh-rewind-below-opposite {
-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
-  bottom: calc(anchor(top) + 4px);
-  align-self: end;
+  translate: 0 calc(100% + var(--dsh-rewind-below-shift, 36px));
 }
 @position-try --dsh-rewind-window {
   position-area: none;

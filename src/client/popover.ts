@@ -280,7 +280,12 @@ interface PopoverShell {
  * anchor-name lifecycle.
  */
 function mountShell(root: HTMLElement, anchor: HTMLElement, onKeyDown: (event: KeyboardEvent) => void, placement: 'above' | 'below' = 'above'): PopoverShell {
-  if (placement === 'below') root.classList.add(CLASS.popoverBelow)
+  if (placement === 'below') {
+    root.classList.add(CLASS.popoverBelow)
+    // The below side shifts the above geometry down by the panel's own height.
+    // Its trigger height plus both 4px gaps position the shifted panel.
+    root.style.setProperty('--dsh-rewind-below-shift', `${Math.round(anchor.getBoundingClientRect().height) + 8}px`)
+  }
   const anchorName = `--dsh-rewind-popover-${++anchorSequence}`
   const previousAnchorName = anchor.style.getPropertyValue('anchor-name')
   const previousPriority = anchor.style.getPropertyPriority('anchor-name')
