@@ -122,7 +122,7 @@ async function runUserStep(session, text) {
   }, async () => ({ kind: 'enter', messages: [message] }))
   if (decision.kind !== 'enter') throw new Error('pre-step rejected the verification message')
   session.append('user/message', message, { surfaceOp: 'append' })
-  return { message, seq: session.snapshotEvents().at(-1).seq }
+  return { message, seq: (await session.readEvents()).at(-1).seq }
 }
 
 /** Dispatch one write through the real `tools/execute` waterfall. */
@@ -191,7 +191,7 @@ const check = (name, ok, detail) => {
   await writeFile(file, 'original', 'utf8')
   await runTool(session, file, 'rewritten')
   const second = await runUserStep(session, 'second')
-  check('second user message was admitted', session.snapshotEvents().filter(event => event.type === 'user/message').length === 2, 'missing second message')
+  check('second user message was admitted', (await session.readEvents()).filter(event => event.type === 'user/message').length === 2, 'missing second message')
   await writeFile(file, 'external', 'utf8')
 
   const checkpoints = await (await import('node:fs/promises')).readdir(join(snapRoot, session.id, 'checkpoints'))
@@ -200,7 +200,8 @@ const check = (name, ok, detail) => {
   check('preview reports the tracked restore', preview.ok === true && hasFile(preview, file, 'restore'), JSON.stringify(preview))
   check('preview sees the current over-cap state as skipped only when over cap',
     preview.ok === true && preview.value.files.skipped.length === 0, JSON.stringify(preview))
-  check('preview is a pure query', session.snapshotEvents().at(-1).seq === second.seq, `last=${session.snapshotEvents().at(-1).seq} second=${second.seq}`)
+  const last = (await session.readEvents()).at(-1)
+  check('preview is a pure query', last.seq === second.seq, `last=${last.seq} second=${second.seq}`)
 
   const candidates = await apiPost('/api/dsh-rewind/candidates', { sessionId: session.id })
   check('internal candidates read lists the full surface',
@@ -213,7 +214,8 @@ const check = (name, ok, detail) => {
   check('v1 both commit succeeds', both.ok === true && both.value.files.applied === true
     && both.value.files.restored.length === 1, JSON.stringify(both))
   check('v1 both commit reports the conversation effect', both.ok === true && both.value.conversation.rewound === true, JSON.stringify(both))
-  check('route commit is a rewind marker', session.snapshotEvents().at(-1).data.source.kind === 'dsh-rewind', JSON.stringify(session.snapshotEvents().at(-1).data))
+  const marker = (await session.readEvents()).at(-1)
+  check('route commit is a rewind marker', marker.data.source.kind === 'dsh-rewind', JSON.stringify(marker.data))
   check('target content restored', await readFile(file, 'utf8') === 'original', await readFile(file, 'utf8'))
 }
 
@@ -231,7 +233,8 @@ const check = (name, ok, detail) => {
   }
   agents.set(session.id, running)
   const result = await commitOf(session, first.seq, session.seq - 1, 'conversation')
-  check('running agent is cancelled before rewind', result.ok === true && session.snapshotEvents().at(-1).data.source.kind === 'dsh-rewind', JSON.stringify(result))
+  const last = (await session.readEvents()).at(-1)
+  check('running agent is cancelled before rewind', result.ok === true && last.data.source.kind === 'dsh-rewind', JSON.stringify(result))
 }
 
 // 5. a file created after the target is deleted
@@ -252,13 +255,14 @@ const check = (name, ok, detail) => {
   const session = newSession(SessionId('verify-no-checkpoint'))
   const message = createUserMessage({ content: [{ type: 'text', text: 'old' }], source: { kind: 'user' } })
   session.append('user/message', message, { surfaceOp: 'append' })
-  const seq = session.snapshotEvents().at(-1).seq
+  const seq = (await session.readEvents()).at(-1).seq
   agentFor(session)
   const both = await commitOf(session, seq, session.seq - 1, 'both')
   check('no-checkpoint rewind succeeds', both.ok === true && both.value.conversation.rewound === true, JSON.stringify(both))
   check('no-checkpoint file effect is reported', both.ok === true && both.value.files.applied === false
     && both.value.files.reason === 'no-checkpoint', JSON.stringify(both))
-  check('no-checkpoint rewind appends the marker', session.snapshotEvents().at(-1).data.source.kind === 'dsh-rewind', JSON.stringify(session.snapshotEvents().at(-1).data))
+  const marker = (await session.readEvents()).at(-1)
+  check('no-checkpoint rewind appends the marker', marker.data.source.kind === 'dsh-rewind', JSON.stringify(marker.data))
 }
 
 // 7. a newer store fails the file operation closed

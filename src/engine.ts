@@ -15,6 +15,7 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+import { SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 import { REWIND_MARKER_CONTENT, REWIND_MARKER_SOURCE } from './marker.ts'
 import { isHumanUserMessageEvent, planRewind, RewindError, type RewindPlan } from './rewind.ts'
@@ -120,15 +121,24 @@ export interface RewindEngineDeps {
   log?(message: string): void
 }
 
-/** The event at one log position; `seq` indexes the log directly (the seq = log.length contiguity contract). */
-function eventAt(session: Session, seq: number): SessionEvent | undefined {
-  const event = session.snapshotEvents()[seq]
+/** Read the committed log as one immutable snapshot: the stable asynchronous full-range read. */
+function readLog(session: Session): Promise<readonly SessionEvent[]> {
+  return session.readEvents()
+}
+
+/**
+ * The event at one log position; `seq` indexes the log directly (the
+ * `seq = log.length` contiguity contract), so `events` must be the full
+ * snapshot from seq 0.
+ */
+function eventAtOf(events: readonly SessionEvent[], seq: number): SessionEvent | undefined {
+  const event = events[seq]
   return event?.seq === seq ? event : undefined
 }
 
 /** The target's `user/message` id, or undefined when the event is not one. */
-export function targetMessageIdOf(session: Session, targetSeq: number): string | undefined {
-  const event = eventAt(session, targetSeq)
+export function targetMessageIdOf(events: readonly SessionEvent[], targetSeq: number): string | undefined {
+  const event = eventAtOf(events, targetSeq)
   return event?.type === 'user/message' ? event.data.id : undefined
 }
 
@@ -137,8 +147,7 @@ export function targetMessageIdOf(session: Session, targetSeq: number): string |
  * official user-action slot addresses a message by identity, so this is the
  * only lookup the v1 routes need for it.
  */
-export function seqOfUserMessage(session: Session, messageId: string): number | undefined {
-  const events = session.snapshotEvents()
+export function seqOfUserMessage(events: readonly SessionEvent[], messageId: string): number | undefined {
   // Clicks target recent messages far more often than old ones.
   for (let index = events.length - 1; index >= 0; index--) {
     const event = events[index]!
@@ -148,9 +157,9 @@ export function seqOfUserMessage(session: Session, messageId: string): number | 
 }
 
 /** Build the host-independent session facts the store loader needs. */
-export function storeSessionOf(session: Session): StoreSession {
+export async function storeSessionOf(session: Session): Promise<StoreSession> {
   const messageIds: string[] = []
-  for (const event of session.snapshotEvents()) {
+  for (const event of await readLog(session)) {
     if (event.type === 'user/message') messageIds.push(event.data.id)
   }
   return { id: session.id, version: session.header.version, messageIds }
@@ -163,7 +172,10 @@ export async function ensureStoreSession(
   log: (message: string) => void,
 ): Promise<void> {
   if (store.isLoaded(session.id)) return
-  const { warnings } = await store.loadSession(storeSessionOf(session))
+  // The message ids are a pre-load snapshot by design: the store refuses every
+  // checkpoint write until this load completes (`assertUsable`), so a message
+  // appended in the meantime cannot own one. The id prune drops only orphans.
+  const { warnings } = await store.loadSession(await storeSessionOf(session))
   for (const warning of warnings) log(`[dsh-rewind] ${warning}`)
 }
 
@@ -235,8 +247,8 @@ class EngineFailureError extends Error {
 }
 
 /** Read the target message's withdrawable content (text plus non-text blocks). */
-function withdrawOf(session: Session, targetSeq: number): Withdraw {
-  const event = eventAt(session, targetSeq)
+function withdrawOf(events: readonly SessionEvent[], targetSeq: number): Withdraw {
+  const event = eventAtOf(events, targetSeq)
   if (event?.type !== 'user/message') {
     throw new EngineFailureError('target-missing', `no user message at seq ${targetSeq}`)
   }
@@ -244,6 +256,18 @@ function withdrawOf(session: Session, targetSeq: number): Withdraw {
   return {
     text: content.map(block => block.type === 'text' ? block.text : '').join(''),
     attachments: content.filter(block => block.type !== 'text'),
+  }
+}
+
+/** Resolve one seq into a validated plan over the same log snapshot, or `target-missing`. */
+function planOf(events: readonly SessionEvent[], session: Session, seq: number): RewindPlan {
+  try {
+    return planRewind(events, session.surface.nodes, seq)
+  } catch (error) {
+    if (error instanceof RewindError) {
+      throw new EngineFailureError('target-missing', error.message)
+    }
+    throw error
   }
 }
 
@@ -268,13 +292,14 @@ export class RewindEngine {
     readonly seq: number
   }): Promise<EngineResult<PreviewValue>> {
     try {
-      const plan = this.planOf(input.session, input.seq)
-      const files = await this.previewFiles(input.session, plan.targetSeq)
+      const events = await readLog(input.session)
+      const plan = planOf(events, input.session, input.seq)
+      const files = await this.previewFiles(input.session, targetMessageIdOf(events, plan.targetSeq))
       return {
         ok: true,
         value: {
           headSeq: input.session.seq - 1,
-          withdraw: withdrawOf(input.session, plan.targetSeq),
+          withdraw: withdrawOf(events, plan.targetSeq),
           files,
         },
       }
@@ -305,7 +330,7 @@ export class RewindEngine {
       // Resolve the target event before reserving the session; surface eligibility
       // is checked after the head so a replayed conversation commit reports the
       // stale binding (I2) rather than a generic missing target.
-      this.targetEventOf(session, input.seq)
+      await this.targetEventOf(session, input.seq)
       if (this.inflight.has(sessionId)) {
         throw new EngineFailureError('commit-in-flight', `a rewind is already running for session ${sessionId}`)
       }
@@ -319,11 +344,15 @@ export class RewindEngine {
           // A file-only restore must not kill the turn holding the workspace;
           // surface eligibility is checked before the running-turn refusal, as
           // before.
-          const plan = this.planOf(session, input.seq)
+          const events = await readLog(session)
+          const plan = planOf(events, session, input.seq)
           if (agent.status !== 'idle') {
             throw new EngineFailureError('turn-running', 'the turn is still running')
           }
-          return { ok: true, value: { files: await this.commitFiles(session, plan.targetSeq) } }
+          return {
+            ok: true,
+            value: { files: await this.commitFiles(session, targetMessageIdOf(events, plan.targetSeq)) },
+          }
         }
         if (agent.status !== 'idle') {
           agent.cancel({ kind: 'user' }, { keepInbox: true })
@@ -337,7 +366,9 @@ export class RewindEngine {
         }
         // Plan after quiescence: a tool result appended while the turn stopped
         // belongs to the withdrawn surface and must be inside the marker range.
-        const plan = this.planOf(session, input.seq)
+        const events = await readLog(session)
+        const plan = planOf(events, session, input.seq)
+        const messageId = targetMessageIdOf(events, plan.targetSeq)
         dropPendingSteering(agent)
         session.append('user/message', buildMarker(), {
           surfaceOp: {
@@ -349,7 +380,7 @@ export class RewindEngine {
         })
         const value: CommitValue = {
           conversation: { rewound: true as const },
-          ...(mode === 'conversation' ? {} : { files: await this.commitFiles(session, plan.targetSeq) }),
+          ...(mode === 'conversation' ? {} : { files: await this.commitFiles(session, messageId) }),
         }
         return { ok: true, value }
       } finally {
@@ -361,28 +392,16 @@ export class RewindEngine {
   }
 
   /** Resolve one seq to its human user message, or `target-missing`. */
-  private targetEventOf(session: Session, seq: number): void {
-    const event = eventAt(session, seq)
+  private async targetEventOf(session: Session, seq: number): Promise<void> {
+    // A one-event window: the pre-reservation check never needs the whole log.
+    const [event] = await session.readEvents(SessionLogOffset(seq), SessionLogOffset(seq + 1))
     if (event === undefined || !isHumanUserMessageEvent(event)) {
       throw new EngineFailureError('target-missing', `no human user message at seq ${seq}`)
     }
   }
 
-  /** Resolve one seq into a validated plan, or `target-missing`. */
-  private planOf(session: Session, seq: number): RewindPlan {
-    try {
-      return planRewind(session.snapshotEvents(), session.surface.nodes, seq)
-    } catch (error) {
-      if (error instanceof RewindError) {
-        throw new EngineFailureError('target-missing', error.message)
-      }
-      throw error
-    }
-  }
-
   /** Describe the file effect for one target, including why it cannot run. */
-  private async previewFiles(session: Session, targetSeq: number): Promise<FilesPreview> {
-    const messageId = targetMessageIdOf(session, targetSeq)
+  private async previewFiles(session: Session, messageId: string | undefined): Promise<FilesPreview> {
     if (messageId === undefined) return { available: false, reason: 'no-checkpoint' }
     await ensureStoreSession(this.deps.store, session, this.log)
     try {
@@ -403,8 +422,7 @@ export class RewindEngine {
   }
 
   /** Apply the file effect for one target, or report why it did not run. */
-  private async commitFiles(session: Session, targetSeq: number): Promise<FilesCommit> {
-    const messageId = targetMessageIdOf(session, targetSeq)
+  private async commitFiles(session: Session, messageId: string | undefined): Promise<FilesCommit> {
     if (messageId === undefined) return { applied: false, reason: 'no-checkpoint' }
     await ensureStoreSession(this.deps.store, session, this.log)
     let outcome: RestoreOutcome
