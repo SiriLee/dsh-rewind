@@ -286,7 +286,7 @@ function createCandidatesHandler(agentsOf: () => AgentLookup | undefined): Rewin
       // Full surface (the store's 100-candidate window), not the loaded chat window.
       return Response.json({
         ok: true,
-        value: { candidates: listRewindCandidates(agent.session.snapshotEvents(), agent.session.surface.nodes) },
+        value: { candidates: listRewindCandidates(await agent.session.readEvents(), agent.session.surface.nodes) },
       } satisfies CandidatesResult)
     } catch (error) {
       return failure('rewind/failed', error instanceof Error ? error.message : String(error))
@@ -385,7 +385,7 @@ function createContractHandlers(deps: ContractRouteDeps): {
    * official user-action slot addresses a message by identity, so the host
    * owns the id-to-seq lookup.
    */
-  const targetSeqOf = (payload: Record<string, unknown>, session: Session): number | Response => {
+  const targetSeqOf = async (payload: Record<string, unknown>, session: Session): Promise<number | Response> => {
     const seq = payload['seq']
     const messageId = payload['messageId']
     if (seq !== undefined) {
@@ -398,7 +398,7 @@ function createContractHandlers(deps: ContractRouteDeps): {
     if (typeof messageId !== 'string' || messageId.length === 0) {
       return contractFailure('bad-request', 'either seq or messageId is required')
     }
-    const resolved = seqOfUserMessage(session, messageId)
+    const resolved = seqOfUserMessage(await session.readEvents(), messageId)
     return resolved === undefined
       ? contractFailure('target-missing', `no user message with id ${messageId}`)
       : resolved
@@ -409,7 +409,7 @@ function createContractHandlers(deps: ContractRouteDeps): {
     if (!parsed.ok) return parsed.response
     const agent = agentOf(parsed.payload)
     if (agent instanceof Response) return agent
-    const seq = targetSeqOf(parsed.payload, agent.session)
+    const seq = await targetSeqOf(parsed.payload, agent.session)
     if (seq instanceof Response) return seq
     const result = await deps.engine.preview({ session: agent.session, seq })
     if (!result.ok) {
@@ -431,7 +431,7 @@ function createContractHandlers(deps: ContractRouteDeps): {
     if (!parsed.ok) return parsed.response
     const agent = agentOf(parsed.payload)
     if (agent instanceof Response) return agent
-    const seq = targetSeqOf(parsed.payload, agent.session)
+    const seq = await targetSeqOf(parsed.payload, agent.session)
     if (seq instanceof Response) return seq
     const headSeq = parsed.payload['headSeq']
     const mode = parsed.payload['mode']
@@ -698,7 +698,7 @@ export function apply(ctx: Context, config?: Config): void {
     if (isSubagentSession(session)) return
     try {
       if (lifecycle.signal.aborted) return
-      const { warnings } = await store.loadSession(storeSessionOf(session), { force: true })
+      const { warnings } = await store.loadSession(await storeSessionOf(session), { force: true })
       for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
     } catch (error) {
       ctx.logger.warn(`[dsh-rewind] checkpoint store load failed for ${session.id}: ${error instanceof Error ? error.message : String(error)}`)

@@ -25,7 +25,7 @@ The plugin targets one channel and reads the targeted version's shape only (no
 
 | Seam | Implementation |
 | --- | --- |
-| Host session log | `session.snapshotEvents()` |
+| Host session log | `session.readEvents()` |
 | Host working directory | `ctx.workingDirectory.ensure(agent)` — the base the fs tools resolve against |
 | Client composer refill | `conversation.input.setDraft` facade, else the `[data-composer-input]` DOM fill |
 | Client image restore | `SessionFace.readAttachment` (complete `ImageAttachmentRef`) + `conversation.createDrafts(..., uploadImages)` |
@@ -84,8 +84,7 @@ display artifact is the Turn rail's unloaded mark; nothing else is user-visible.
 The synchronous reads are deprecated with no synchronous in-process
 replacement; an asynchronous full-range `Session.readEvents()` exists, and the
 paged route exists only on the Remote surface. **Impact:** none — the plugin
-keeps the deprecated reads under the grace period and adds no index. **Stance:**
-none; revisit if the grace period ends.
+reads through `readEvents()` and adds no index. **Stance:** none.
 
 **U5 · Plugin design — external-editor write, not a limitation.**
 A restore writes through plain `node:fs` with the host user's existing
