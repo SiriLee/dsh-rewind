@@ -469,6 +469,20 @@ describe('v1 commit', () => {
     expect(await readFile(file, 'utf8')).toBe('external')
   })
 
+  it('accepts a durable message id instead of a seq', async () => {
+    const h = await harness()
+    const session = h.session('commit-message-id')
+    const first = await h.runUserStep(session, 'first')
+    const { status, result } = await h.commit(session, {
+      messageId: first.message.id,
+      headSeq: session.seq - 1,
+      mode: 'conversation',
+    })
+    expect(status).toBe(200)
+    expect(valueOf(result)).toEqual({ conversation: { rewound: true } })
+    expect(hasMarker(session)).toBe(true)
+  })
+
   it('files mode restores the workspace and appends no event', async () => {
     const h = await harness()
     const session = h.session('commit-files')
