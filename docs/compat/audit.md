@@ -130,8 +130,8 @@ compensation; reported upstream.
 `paginate` counts append-origin messages, not `visibility`; hidden rows keep
 `hasMore` true. **Impact:** when the target predates the loaded window, the
 transcript cannot show the target until earlier history is paged in — display
-only, no data loss. **Stance:** no host patch; one manual load starts the
-paging.
+only, no data loss. **Stance:** no host patch; automatic prefetch, manual
+control as fallback.
 
 **U12 · Upstream limitation — duplicate inserts block configuration saves.**
 `ConfigEditor` resolves one entry id differently on read and write: the running
