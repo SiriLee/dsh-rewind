@@ -17,7 +17,7 @@ import { createRoot, type Root } from 'react-dom/client'
 // jsdom + React act: the environment must opt in so act() does not warn.
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-import { rewindActionRenderer, rewindSlotEntry } from '../src/client/action.tsx'
+import { rewindActionRenderer, rewindSlotEntry, type UserActionSlotProps } from '../src/client/action.tsx'
 import type { TakeoverSnapshot, TakeoverStore } from '../src/client/claim.ts'
 import { installRowAction, type RowAction, type SlotLedger } from '../src/client/mount.tsx'
 import { CLASS } from '../src/client/styles.ts'
@@ -407,13 +407,47 @@ describe('takeover claim', () => {
 })
 
 describe('user-action slot entry', () => {
+  /** One chat-node fixture the slot's `useChat` selector reads. */
+  type NodeFixture = {
+    readonly kind: string
+    readonly data: {
+      readonly messageId?: string
+      readonly content?: readonly { readonly type: string; readonly text?: string }[]
+    }
+  }
+
+  /** A `useChat` stub over one fixed node list. */
+  function useChatOver(nodes: readonly NodeFixture[]): UserActionSlotProps['useChat'] {
+    return ((selector: (snapshot: { nodes: { values(): readonly NodeFixture[] } }) => unknown) =>
+      selector({ nodes: { values: () => nodes } })) as unknown as UserActionSlotProps['useChat']
+  }
+
   it('renders the gated button and opens the message by identity', () => {
-    const opened: { target: { sessionId: string; messageId: string }; anchor: HTMLElement }[] = []
-    const Entry = rewindSlotEntry(t, () => true, (target, anchor) => opened.push({ target, anchor }), takeoverStore())
-    const container = render(Entry, { sessionId: 's1', messageId: 'm-1' })
+    const opened: { target: { sessionId: string; messageId: string }; anchor: HTMLElement; text: string }[] = []
+    const Entry = rewindSlotEntry(t, () => true, (target, anchor, text) => opened.push({ target, anchor, text }), takeoverStore())
+    const container = render(Entry, { sessionId: 's1', messageId: 'm-1', useChat: useChatOver([]) })
     const button = rewoundButton(container)
     act(() => { button!.click() })
     expect(opened[0]!.target).toEqual({ sessionId: 's1', messageId: 'm-1' })
     expect(opened[0]!.anchor).toBe(button)
+    expect(opened[0]!.text).toBe('')
+  })
+
+  it('seeds the clicked message text from the chat store', () => {
+    const opened: { text: string }[] = []
+    const Entry = rewindSlotEntry(t, () => true, (_target, _anchor, text) => opened.push({ text }), takeoverStore())
+    const container = render(Entry, {
+      sessionId: 's1',
+      messageId: 'm-1',
+      useChat: useChatOver([{
+        kind: 'user',
+        data: {
+          messageId: 'm-1',
+          content: [{ type: 'text', text: 'hello ' }, { type: 'text', text: 'world' }],
+        },
+      }]),
+    })
+    act(() => { rewoundButton(container)!.click() })
+    expect(opened[0]!.text).toBe('hello world')
   })
 })

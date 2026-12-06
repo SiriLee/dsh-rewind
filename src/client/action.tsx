@@ -110,12 +110,51 @@ export interface UserActionTarget {
   readonly messageId: string
 }
 
+/** Minimal chat-node face for the target-text seed (identity and text blocks). */
+interface ChatNodeText {
+  readonly kind: string
+  readonly data: {
+    readonly messageId?: string
+    readonly content?: readonly { readonly type: string; readonly text?: string }[]
+  }
+}
+
+/** The session-standard `useChat` selector hook, structurally typed. */
+export interface UserActionSlotProps extends UserActionTarget {
+  readonly useChat: <T>(selector: (snapshot: { readonly nodes: { values(): readonly ChatNodeText[] } }) => T) => T
+}
+
+/** Join the node's text blocks, matching the host's withdrawal text. */
+function textOf(nodes: { values(): readonly ChatNodeText[] }, messageId: string): string {
+  for (const node of nodes.values()) {
+    if (node.kind !== 'user' || node.data.messageId !== messageId) continue
+    return (node.data.content ?? [])
+      .map(block => block.type === 'text' ? block.text ?? '' : '')
+      .join('')
+  }
+  return ''
+}
+
 /** The official `conversation.chat.user-actions` entry (durable message id). */
 export function rewindSlotEntry(
   t: Translate,
   eligible: (sessionId: string) => boolean,
-  open: (target: UserActionTarget, anchor: HTMLElement) => void,
+  open: (target: UserActionTarget, anchor: HTMLElement, text: string) => void,
   takeover: TakeoverStore,
-): (props: UserActionTarget) => ReactNode {
-  return gatedEntry(t, eligible, open, takeover)
+): (props: UserActionSlotProps) => ReactNode {
+  return function UserActionEntry(props: UserActionSlotProps): ReactNode {
+    // The slot carries identity only; the chat store is the client-side text
+    // source, so the target line does not wait for the preview transport.
+    const nodes = props.useChat(snapshot => snapshot.nodes)
+    return gatedEntry(
+      t,
+      eligible,
+      (target: UserActionTarget, anchor) => open(
+        { sessionId: target.sessionId, messageId: target.messageId },
+        anchor,
+        textOf(nodes, target.messageId),
+      ),
+      takeover,
+    )(props)
+  }
 }

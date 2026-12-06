@@ -140,10 +140,9 @@ or CLI overlay. **Impact:** the component runs while its configuration is
 readable but not writable. **Stance:** no plugin patch; reported upstream.
 
 **U13 · Upstream constraint — a user-action entry carries identity only.**
-`conversation.chat.user-actions` carries only `messageId`, so the popover waits
-for preview to show the target text; the takeover row had it synchronously.
-**Impact:** a brief empty target line, one round trip; no behavioral change.
-**Stance:** accept; a text-only preview cannot remove the round trip.
+The action therefore seeds the target text from the client chat store (`useChat`,
+node `data.content`), with the preview text as fallback. **Impact:** none on the
+normal path — the line is filled before the popover opens. **Stance:** seed locally.
 
 ## Verification coverage
 

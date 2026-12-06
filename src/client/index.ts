@@ -585,7 +585,7 @@ export function apply(ctx: ClientContext): void {
         rewindSlotEntry(
           t,
           canRewindIn,
-          (target, anchor) => { openRewindFor(target.sessionId, target.messageId, anchor) },
+          (target, anchor, text) => { openRewindFor(target.sessionId, target.messageId, anchor, text) },
           takeover,
         ),
       ))
