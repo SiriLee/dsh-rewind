@@ -155,42 +155,6 @@ describe('openPopover (the impact step reports checkpointing-off)', () => {
   })
 })
 
-describe('openPopover (CSS anchor placement)', () => {
-  it('names the trigger and the panel', () => {
-    const anchor = document.createElement('button')
-    document.body.append(anchor)
-    const setAnchorName = vi.spyOn(anchor.style, 'setProperty')
-    openPopover({
-      session: fakeSession(),
-      target: 5,
-      preview: 'hello',
-      anchor,
-      t,
-      onRewind: () => {},
-    })
-    const generated = setAnchorName.mock.calls
-      .find(([property]) => property === 'anchor-name')?.[1]
-    expect(generated).toMatch(/^--dsh-rewind-popover-/)
-    const panel = document.querySelector<HTMLElement>(`.${CLASS.popover}`)
-    expect(panel?.style.getPropertyValue('position-anchor')).toBe(generated)
-  })
-
-  it('marks a below-side placement', () => {
-    const anchor = document.createElement('button')
-    document.body.append(anchor)
-    openPopover({
-      session: fakeSession(),
-      target: 5,
-      preview: 'hello',
-      anchor,
-      placement: 'below',
-      t,
-      onRewind: () => {},
-    })
-    expect(document.querySelector(`.${CLASS.popover}`)?.classList.contains(CLASS.popoverBelow)).toBe(true)
-  })
-})
-
 describe('openPopover (target text fallback)', () => {
   it('fills the target line from the withdrawal when the caller gave none', async () => {
     openPopover({

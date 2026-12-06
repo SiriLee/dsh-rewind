@@ -11,7 +11,6 @@
 export const CLASS = {
   action: 'dsh-rewind-action',
   popover: 'dsh-rewind-popover',
-  popoverBelow: 'dsh-rewind-popover-below',
   popoverTitle: 'dsh-rewind-popover-title',
   popoverTarget: 'dsh-rewind-popover-target',
   popoverOption: 'dsh-rewind-popover-option',
@@ -80,64 +79,9 @@ export const STYLE = `
   max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
   overflow-x: hidden;
   overflow-y: auto;
-  position-area: none;
-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
-  bottom: calc(anchor(top) + 4px);
-  left: anchor(left);
-  right: 12px;
-  position-try-fallbacks: --dsh-rewind-window, --dsh-rewind-opposite, --dsh-rewind-wide-opposite, --dsh-rewind-tall, --dsh-rewind-viewport;
-  align-self: end;
-  justify-self: start;
   height: fit-content;
   min-height: 0;
   margin: 0;
-}
-/* Below keeps the official above geometry and shifts the panel down by its own
-   height. The anchor-derived inset stays on the bottom edge, the one an
-   over-constrained fixed box discards, so the engine's anchor resolution can
-   never move the panel off the top of the viewport. */
-.dsh-rewind-popover.dsh-rewind-popover-below {
-  translate: 0 calc(100% + var(--dsh-rewind-below-shift, 36px));
-}
-@position-try --dsh-rewind-window {
-  position-area: none;
-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
-  bottom: calc(anchor(top) + 4px);
-  left: 12px;
-  right: 12px;
-  margin: 0;
-  align-self: safe end;
-  justify-self: safe end;
-}
-@position-try --dsh-rewind-opposite {
-  top: calc(anchor(bottom) + 4px);
-  bottom: 12px;
-  align-self: start;
-}
-@position-try --dsh-rewind-wide-opposite {
-  top: calc(anchor(bottom) + 4px);
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
-  align-self: start;
-  justify-self: safe end;
-}
-@position-try --dsh-rewind-tall {
-  position-area: none;
-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
-  bottom: 12px;
-  left: anchor(left);
-  right: 12px;
-  margin: 0;
-  align-self: safe start;
-  justify-self: start;
-}
-@position-try --dsh-rewind-viewport {
-  position-area: none;
-  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
-  margin: 0;
-  align-self: safe start;
-  justify-self: safe end;
 }
 .dsh-rewind-popover-title {
   font-size: 12px;
