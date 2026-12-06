@@ -126,7 +126,11 @@ function readLog(session: Session): Promise<readonly SessionEvent[]> {
   return session.readEvents()
 }
 
-/** The event at one log position; `seq` indexes the log directly (the seq = log.length contiguity contract). */
+/**
+ * The event at one log position; `seq` indexes the log directly (the
+ * `seq = log.length` contiguity contract), so `events` must be the full
+ * snapshot from seq 0.
+ */
 function eventAtOf(events: readonly SessionEvent[], seq: number): SessionEvent | undefined {
   const event = events[seq]
   return event?.seq === seq ? event : undefined
@@ -168,6 +172,9 @@ export async function ensureStoreSession(
   log: (message: string) => void,
 ): Promise<void> {
   if (store.isLoaded(session.id)) return
+  // The message ids are a pre-load snapshot by design: the store refuses every
+  // checkpoint write until this load completes (`assertUsable`), so a message
+  // appended in the meantime cannot own one. The id prune drops only orphans.
   const { warnings } = await store.loadSession(await storeSessionOf(session))
   for (const warning of warnings) log(`[dsh-rewind] ${warning}`)
 }
