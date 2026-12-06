@@ -10,7 +10,45 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.2.3-alpha.4 <0.3.0-0`（内测版）
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.26.0...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.27.0-alpha.1...vNEXT
+
+## [0.27.0-alpha.1] - 2026-12-06
+
+> 适配 DSH `>=0.2.3-alpha.4 <0.3.0-0`（内测版）
+
+### 新增功能
+
+- **v1 可以用 `messageId` 指定回退目标，用户消息的回退按钮改挂官方动作槽。** `/v1/preview` 与 `/v1/commit` 接受 `seq` 或 `messageId`（二选一），未知 id 返回 `target-missing`；持久化用户消息的回退按钮现在注册在 `conversation.chat.user-actions`，与 Copy 等官方动作同列，并可与其他插件贡献的用户消息动作共存。steering 行仍走 takeover，未读 steering 仍走 DOM 层。（#112）@SiriLee
+
+### 问题修复
+
+- **实验性远程环境中的文件编辑不再写入本机检查点。** `write` / `edit` / `apply_patch` 绑定到远端 environment 时跳过 first-touch 采集，文件回退只覆盖本机文件，避免把远端编辑按同名本地路径记录、回退时还原错文件。 @SiriLee
+- **回退面板在 Firefox 与窄窗口中不再可能被裁出屏幕。** 定位改为按触发按钮与面板的实际尺寸计算：打开时选定上/下方向，滚动、缩放和面板尺寸变化时跟随触发按钮，并保持水平方向在窗口内；Firefox 专用的视口保护与 CSS anchor 依赖一并移除。（#114）@SiriLee
+- **从官方用户消息槽打开面板时，目标文本不再短暂为空。** 点击时从会话 chat store 读取该用户消息的文本块并预先填充，缺失时回退到 preview 返回的文本。 @SiriLee
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.2.3-alpha.4`。** 审计目标与 `@deepseek-ai/*` 开发依赖升到 0.2.3-alpha.4；`engines.dsh` 与 `@deepseek-ai/dsh-*` peers 下限改为 `>=0.2.3-alpha.4 <0.3.0-0`，旧宿主在加载阶段被拒绝。（#112）@SiriLee
+
+---
+
+> DSH `>=0.2.3-alpha.4 <0.3.0-0` supported. Internal alpha.
+
+### New Features
+
+- **v1 can target a rewind by `messageId`, and the user-message action now seats in the official slot.** `/v1/preview` and `/v1/commit` accept exactly one of `seq` or `messageId`, and an unknown id returns `target-missing`; durable user rows register the button in `conversation.chat.user-actions`, alongside Copy and other user-message actions, so multiple plugins can contribute to the same row. Steering rows keep the takeover, and unread steering keeps its DOM layer. (#112) @SiriLee
+
+### Bug Fixes
+
+- **File edits made in an experimental remote environment no longer enter this machine's checkpoints.** A `write` / `edit` / `apply_patch` call bound to a remote environment skips first-touch capture, so file rewind covers local files only and cannot restore a local file from a remote edit that merely shared its path. @SiriLee
+- **The rewind panel can no longer be clipped off-screen in Firefox or narrow windows.** Placement is calculated from the trigger and panel geometry: the open picks the above/below side, follows the trigger through scroll, resize and panel-size changes, and keeps the panel horizontally inside the window; the Firefox-specific viewport guard and the CSS anchor dependency are gone. (#114) @SiriLee
+- **Opening the panel from the official user-message slot no longer leaves the target line briefly empty.** The click reads the message's text blocks from the session chat store and seeds the line before the popover opens, falling back to the preview text when the node is unavailable. @SiriLee
+
+### Chores
+
+- **Align the compatibility target with DSH `0.2.3-alpha.4`.** The audit target and the `@deepseek-ai/*` devDependencies move to 0.2.3-alpha.4; the `engines.dsh` and `@deepseek-ai/dsh-*` peer floors move to `>=0.2.3-alpha.4 <0.3.0-0`, so older hosts are refused at load. (#112) @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.26.0...v0.27.0-alpha.1
 
 ## [0.26.0] - 2026-12-01
 
