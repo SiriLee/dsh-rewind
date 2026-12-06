@@ -139,6 +139,12 @@ whose value differs from that first insert is refused, even with no home patch
 or CLI overlay. **Impact:** the component runs while its configuration is
 readable but not writable. **Stance:** no plugin patch; reported upstream.
 
+**U13 · Upstream constraint — a user-action entry carries identity only.**
+`conversation.chat.user-actions` carries only `messageId`, so the popover waits
+for preview to show the target text; the takeover row had it synchronously.
+**Impact:** a brief empty target line, one round trip; no behavioral change.
+**Stance:** accept; a text-only preview cannot remove the round trip.
+
 ## Verification coverage
 
 These are paths verified manually or not yet in CI, not known-broken behavior.
