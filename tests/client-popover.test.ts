@@ -13,7 +13,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { PreviewOutcome } from '../src/client/host-api.ts'
+import type { PreviewOutcome, TextPreviewOutcome } from '../src/client/host-api.ts'
 import { closePopover, openPopover, type PopoverOptions } from '../src/client/popover.ts'
 import { CLASS } from '../src/client/styles.ts'
 
@@ -105,6 +105,34 @@ describe('openPopover (a failed impact probe settles the modes step)', () => {
     expect(document.querySelector(`.${CLASS.popoverImpact}`)?.textContent)
       .toContain('unexpected error')
     expect(optionHints()).not.toContain('popover.checking')
+  })
+})
+
+describe('openPopover (split preview)', () => {
+  it('shows the target text before the file half settles', async () => {
+    let resolveText: (outcome: TextPreviewOutcome) => void = () => {}
+    let resolveFiles: (outcome: PreviewOutcome) => void = () => {}
+    openPopover({
+      session: fakeSession(),
+      target: 5,
+      preview: '',
+      anchor: document.body,
+      t,
+      previewParts: {
+        text: () => new Promise<TextPreviewOutcome>((resolve) => { resolveText = resolve }),
+        all: () => new Promise<PreviewOutcome>((resolve) => { resolveFiles = resolve }),
+      },
+      onRewind: () => {},
+    })
+    expect(document.querySelector(`.${CLASS.popoverTarget}`)?.textContent).toBe('popover.noText')
+    resolveText({ kind: 'success', value: { headSeq: 11, withdraw: { text: 'hello', attachments: [] } } })
+    await settle()
+    expect(document.querySelector(`.${CLASS.popoverTarget}`)?.textContent).toBe('hello')
+    expect(optionHints()).toContain('popover.checking')
+    resolveFiles({ kind: 'success', value: previewValue() })
+    await settle()
+    expect(optionHints()).not.toContain('popover.checking')
+    expect(document.querySelector(`.${CLASS.popoverImpact}`)?.textContent).toBe('popover.noChanges')
   })
 })
 

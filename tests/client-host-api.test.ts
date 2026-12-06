@@ -3,7 +3,9 @@
  * success envelope mapping, and the stable failure codes the callers branch on.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { candidatesOverApi, commitOverApi, previewOverApi } from '../src/client/host-api.ts'
+import {
+  candidatesOverApi, commitOverApi, previewOverApi, previewTextOverApi,
+} from '../src/client/host-api.ts'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -100,6 +102,17 @@ describe('previewOverApi', () => {
       code: 'internal',
       message: 'invalid response for preview',
     })
+  })
+})
+
+describe('preview parts', () => {
+  it('requests the log half', async () => {
+    const textValue = { headSeq: 12, withdraw: { text: 'hello', attachments: [] } }
+    const fetchMock = stubFetch(async () => jsonResponse({ ok: true, value: textValue }))
+    await expect(previewTextOverApi('s1', 7)).resolves.toEqual({ kind: 'success', value: textValue })
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('./api/dsh-rewind/v1/preview')
+    expect(init).toMatchObject({ body: JSON.stringify({ sessionId: 's1', seq: 7, parts: 'text' }) })
   })
 })
 

@@ -54,10 +54,14 @@ export type FilesPreview =
   | { readonly available: true; readonly changes: readonly PreviewFileChange[]; readonly skipped: readonly PreviewSkipped[] }
   | { readonly available: false; readonly reason: AvailabilityReason }
 
-/** Result of `preview`. */
-export interface PreviewValue {
+/** Result of the log-only `preview` part. */
+export interface PreviewTextValue {
   readonly headSeq: number
   readonly withdraw: Withdraw
+}
+
+/** Result of the default `preview`: the text part plus the file effect. */
+export interface PreviewValue extends PreviewTextValue {
   readonly files: FilesPreview
 }
 
@@ -85,8 +89,10 @@ export interface ContractFailure {
   readonly message: string
 }
 
-/** A settled preview call; `null` is a timeout/transport failure. */
-export type PreviewOutcome = { readonly kind: 'success'; readonly value: PreviewValue } | ContractFailure | null
+/** One settled preview call; `null` is a timeout/transport failure. */
+export type PreviewOutcomeOf<T> = { readonly kind: 'success'; readonly value: T } | ContractFailure | null
+export type PreviewOutcome = PreviewOutcomeOf<PreviewValue>
+export type TextPreviewOutcome = PreviewOutcomeOf<PreviewTextValue>
 
 /** A settled commit call; `null` is a timeout/transport failure. */
 export type CommitOutcome = { readonly kind: 'success'; readonly value: CommitValue } | ContractFailure | null
@@ -101,11 +107,17 @@ export type RewindTarget = number | string
 /** Fetch one target's preview; the popover's registered transport. */
 export type PreviewCall = (sessionId: string, target: RewindTarget) => Promise<PreviewOutcome>
 
+/** Fetch one target's log-only preview. */
+export type TextPreviewCall = (sessionId: string, target: RewindTarget) => Promise<TextPreviewOutcome>
+
 type QueryRoute = 'preview' | 'commit' | 'candidates'
 
 type Result =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
+
+/** A settled preview request at the transport boundary. */
+type PreviewResult = { readonly ok: true; readonly value: unknown } | ContractFailure | null
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -165,11 +177,14 @@ function isFilesCommit(value: unknown): value is FilesCommit {
     && value['failed'].every(failed => isRecord(failed) && typeof failed['path'] === 'string' && typeof failed['message'] === 'string')
 }
 
-function isPreviewValue(value: unknown): value is PreviewValue {
+function isPreviewTextValue(value: unknown): value is PreviewTextValue {
   return isRecord(value)
     && typeof value['headSeq'] === 'number' && Number.isSafeInteger(value['headSeq'])
     && isWithdraw(value['withdraw'])
-    && isFilesPreview(value['files'])
+}
+
+function isPreviewValue(value: unknown): value is PreviewValue {
+  return isRecord(value) && isPreviewTextValue(value) && isFilesPreview(value['files'])
 }
 
 function isCommitValue(value: unknown): value is CommitValue {
@@ -251,23 +266,27 @@ function targetLabel(target: RewindTarget): string {
   return typeof target === 'number' ? `@${target}` : `#${target}`
 }
 
-/** Describe what a commit would do. */
-export async function previewOverApi(sessionId: string, target: RewindTarget): Promise<PreviewOutcome> {
+/** One preview request; `parts` selects the half the host returns. */
+async function previewPart(
+  sessionId: string,
+  target: RewindTarget,
+  parts: 'text' | 'all',
+): Promise<PreviewResult> {
   const label = targetLabel(target)
   try {
     const request = init(AbortSignal.timeout(TIMEOUT_MS))
-    request.body = JSON.stringify({ sessionId, ...targetBody(target) })
+    request.body = JSON.stringify({
+      sessionId,
+      ...targetBody(target),
+      ...(parts === 'text' ? { parts } : {}),
+    })
     const response = await fetch('./api/dsh-rewind/v1/preview', request)
     const result = await settle(response, 'preview')
     if (!result.ok) {
       rewindLog.warn('preview', `preview request failed for ${label}`, result.error)
       return failure(result)
     }
-    if (!isPreviewValue(result.value)) {
-      rewindLog.warn('preview', `preview request returned an invalid result for ${label}`)
-      return { kind: 'error', code: 'internal', message: 'invalid preview response' }
-    }
-    return { kind: 'success', value: result.value }
+    return result
   } catch (error) {
     if (isAbort(error)) {
       rewindLog.warn('preview', `preview request timed out for ${label}`)
@@ -276,6 +295,31 @@ export async function previewOverApi(sessionId: string, target: RewindTarget): P
     rewindLog.warn('preview', `preview request threw for ${label}`, error)
     return { kind: 'error', code: 'internal', message: error instanceof Error ? error.message : String(error) }
   }
+}
+
+/** Validate one settled preview part. */
+function acceptPreview<T>(
+  result: PreviewResult,
+  valid: (value: unknown) => value is T,
+  target: RewindTarget,
+): PreviewOutcomeOf<T> {
+  if (result === null) return null
+  if (!('ok' in result)) return result
+  if (!valid(result.value)) {
+    rewindLog.warn('preview', `preview request returned an invalid result for ${targetLabel(target)}`)
+    return { kind: 'error', code: 'internal', message: 'invalid preview response' }
+  }
+  return { kind: 'success', value: result.value }
+}
+
+/** Describe what a commit would do. */
+export async function previewOverApi(sessionId: string, target: RewindTarget): Promise<PreviewOutcome> {
+  return acceptPreview(await previewPart(sessionId, target, 'all'), isPreviewValue, target)
+}
+
+/** Describe the target text and head binding only. */
+export async function previewTextOverApi(sessionId: string, target: RewindTarget): Promise<TextPreviewOutcome> {
+  return acceptPreview(await previewPart(sessionId, target, 'text'), isPreviewTextValue, target)
 }
 
 /** Execute the requested effects against the previewed head. */

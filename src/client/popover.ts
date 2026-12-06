@@ -15,7 +15,9 @@
  */
 
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { PreviewCall, PreviewOutcome, RewindTarget } from './host-api.ts'
+import type {
+  ContractFailure, PreviewCall, PreviewOutcome, RewindTarget, TextPreviewCall, TextPreviewOutcome,
+} from './host-api.ts'
 import { availabilityKey, contractErrorKey } from './errors.ts'
 import type { RewindKey } from './locales.ts'
 import { rewindLog } from './log.ts'
@@ -43,6 +45,11 @@ export interface PopoverOptions {
   readonly checkpointingEnabled?: boolean
   /** Preview transport for this popover; defaults to the unavailable channel. */
   readonly previewCall?: PreviewCall
+  /** Split transports: when present, the text and file halves settle independently. */
+  readonly previewParts?: {
+    readonly text: TextPreviewCall
+    readonly all: PreviewCall
+  }
   /** Return the keyboard to this session's composer when the popover closes. */
   readonly focusComposer?: (sessionId: string) => void
   /** Pending variant: retract a pre-sent steering message (single-confirm flow). */
@@ -422,7 +429,7 @@ export function openPopover(opts: PopoverOptions): void {
     | { state: 'noChanges' }
     | { state: 'error'; message: string }
   let bothState: BothState = { state: 'loading' }
-  /** Impact outcome fetched at open; reused by the both-step. */
+  /** File-effect outcome fetched at open; reused by the both-step. */
   let impactOutcome: PreviewOutcome = null
 
   /** Current step: Esc acts as cancel on the modes step, as back on impact. */
@@ -491,37 +498,65 @@ export function openPopover(opts: PopoverOptions): void {
   popoverEl = root
   disposeOutside = shell.dispose
 
-  // Resolve "both" availability up front (Claude Code hides the code-restore
-  // options when no tracked file changes exist). EVERY settled probe resolves
-  // the modes step: success decides has/no changes, any failure (rejected
-  // admission, unmatched line, never-settled wait) becomes the error state that
-  // shows the reason and hides the entry — never a step stuck on "checking…".
-  void (async () => {
-    const outcome = await durableOpts.previewCall(session.sessionId, target)
-    impactOutcome = outcome
-    if (outcome !== null && outcome.kind === 'success') {
-      // The public button face may not know the target text; preview does.
-      if (targetText === '') targetText = outcome.value.withdraw.text
-      const files = outcome.value.files
-      if (!files.available) {
-        bothState = { state: 'error', message: t(availabilityKey(files.reason)) }
-      } else {
-        bothState = { state: files.changes.length > 0 ? 'hasChanges' : 'noChanges' }
-      }
-    } else {
-      // Surface the reason (host rejection — e.g. "no longer in the model
-      // context (shadowed by compaction)" — or a never-settled wait) instead
-      // of leaving the modes step stuck with a permanently disabled entry.
-      bothState = {
-        state: 'error',
-        message: outcome?.kind === 'error' ? t(contractErrorKey(outcome.code)) : 'preview request timed out',
-      }
+  // The default transport settles both halves in one response; the split
+  // transports settle independently, so the text never waits on the checkpoint
+  // store. Each settled half updates the modes step.
+  /** One settled part's failure copy. */
+  const failureText = (outcome: ContractFailure | null): string =>
+    outcome?.kind === 'error' ? t(contractErrorKey(outcome.code)) : 'preview request timed out'
+
+  /** Apply one settled text part: fill the target line, or report the failure. */
+  const applyText = (outcome: TextPreviewOutcome): void => {
+    if (outcome?.kind !== 'success') {
+      bothState = { state: 'error', message: failureText(outcome) }
+      return
     }
-    renderModes()
-  })().catch((error: unknown) => {
-    // An unexpected fault must settle the step AND leave a console trace.
+    if (targetText === '') targetText = outcome.value.withdraw.text
+  }
+
+  /** Apply one settled file part: the both-mode availability. */
+  const applyFiles = (outcome: PreviewOutcome): void => {
+    impactOutcome = outcome
+    if (outcome?.kind !== 'success') {
+      bothState = { state: 'error', message: failureText(outcome) }
+      return
+    }
+    const files = outcome.value.files
+    if (!files.available) {
+      bothState = { state: 'error', message: t(availabilityKey(files.reason)) }
+    } else {
+      bothState = { state: files.changes.length > 0 ? 'hasChanges' : 'noChanges' }
+    }
+  }
+
+  /** An unexpected fault must settle the step AND leave a console trace. */
+  const fault = (error: unknown): void => {
     rewindLog.error('preview', 'mode probe failed', error)
     bothState = { state: 'error', message: 'unexpected error' }
     renderModes()
-  })
+  }
+
+  const split = opts.previewParts
+  if (split !== undefined) {
+    void (async () => {
+      applyText(await split.text(session.sessionId, target))
+      renderModes()
+    })().catch(fault)
+    void (async () => {
+      applyFiles(await split.all(session.sessionId, target))
+      renderModes()
+    })().catch(fault)
+  } else {
+    void (async () => {
+      const outcome = await durableOpts.previewCall(session.sessionId, target)
+      if (outcome !== null && outcome.kind === 'success') {
+        applyText(outcome)
+        applyFiles(outcome)
+      } else {
+        impactOutcome = outcome
+        applyText(outcome)
+      }
+      renderModes()
+    })().catch(fault)
+  }
 }

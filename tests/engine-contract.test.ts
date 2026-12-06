@@ -379,6 +379,22 @@ describe('v1 preview', () => {
     expect(errorCode(result)).toBe('target-missing')
   })
 
+  it('returns only the log half for parts=text', async () => {
+    const h = await harness()
+    const session = h.session('preview-text-part')
+    const first = await h.runUserStep(session, 'text part')
+    const { status, result } = await h.api(`${V1}/preview`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: session.id, messageId: first.message.id, parts: 'text' }),
+    })
+    expect(status).toBe(200)
+    expect(valueOf(result)).toEqual({
+      headSeq: session.seq - 1,
+      withdraw: { text: 'text part', attachments: [] },
+    })
+  })
+
   it('is read-only and repeatable', async () => {
     const h = await harness()
     const session = h.session('preview-repeat')
@@ -876,6 +892,7 @@ describe('v1 error codes', () => {
       [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id }) }],
       [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: 1.5 }) }],
       [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, messageId: first.message.id }) }],
+      [`${V1}/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, parts: 'nope' }) }],
       [`${V1}/commit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, headSeq: 0 }) }],
       [`${V1}/commit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: session.id, seq: first.seq, headSeq: 0, mode: 'chat' }) }],
     ]

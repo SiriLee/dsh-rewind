@@ -39,7 +39,9 @@ import type { MessageImageRef } from './hidden.ts'
 import { createCommandFace } from './command-takeover.ts'
 import { CommandConflicts } from './command-conflicts.ts'
 import { REWIND, REWIND_COMMANDS, type RewindCommand } from './command-names.ts'
-import { candidatesOverApi, previewOverApi, type RewindTarget } from './host-api.ts'
+import {
+  candidatesOverApi, previewOverApi, previewTextOverApi, type RewindTarget,
+} from './host-api.ts'
 import { contractErrorKey } from './errors.ts'
 import { createButtonFace } from './button-face.ts'
 import { createTakeoverStore, type UiOwner } from './claim.ts'
@@ -508,6 +510,7 @@ export function apply(ctx: ClientContext): void {
      * @param sessionId - the session rendering the target row.
      * @param target - the target message: its log seq, or its durable message id.
      * @param preview - the target's text when the caller knows it (popover seed).
+     * @param placement - preferred side of the anchor.
      * @returns whether the panel opened; a missing session is the only refusal.
      */
     const openRewindFor = (
@@ -531,6 +534,11 @@ export function apply(ctx: ClientContext): void {
         t,
         checkpointingEnabled: checkpointingEnabled(),
         previewCall: previewOverApi,
+        // A message-id target comes from the official slot: settle the text and
+        // file halves independently so the text never waits on the store.
+        ...(typeof target === 'string'
+          ? { previewParts: { text: previewTextOverApi, all: previewOverApi } }
+          : {}),
         focusComposer,
         onRewind: mode => { void runRewindAndFill(face, target, mode, isMainViewSession, setComposerText, restoreImages, code => t(contractErrorKey(code))) },
       })

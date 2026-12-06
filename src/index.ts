@@ -38,6 +38,7 @@ import {
   RewindEngine,
   seqOfUserMessage,
   storeSessionOf,
+  type EngineFailure,
   type FilesCommit,
 } from './engine.ts'
 import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type RestoreOutcome } from './snapshot.ts'
@@ -404,25 +405,34 @@ function createContractHandlers(deps: ContractRouteDeps): {
       : resolved
   }
 
+  /** Convert an expected engine failure into its contract response. */
+  const previewFailure = (result: EngineFailure): Response => {
+    if (result.code === 'internal') deps.logError(`[dsh-rewind] preview failed: ${result.message}`)
+    return contractFailure(result.code, result.message)
+  }
+
   const preview: RewindFetchHandler = async (request) => {
     const parsed = await readContractPayload(request)
     if (!parsed.ok) return parsed.response
+    const parts = parsed.payload['parts']
+    if (parts !== undefined && parts !== 'text' && parts !== 'all') {
+      return contractFailure('bad-request', 'parts must be text or all')
+    }
     const agent = agentOf(parsed.payload)
     if (agent instanceof Response) return agent
     const seq = await targetSeqOf(parsed.payload, agent.session)
     if (seq instanceof Response) return seq
-    const result = await deps.engine.preview({ session: agent.session, seq })
-    if (!result.ok) {
-      if (result.code === 'internal') deps.logError(`[dsh-rewind] preview failed: ${result.message}`)
-      return contractFailure(result.code, result.message)
+    if (parts === 'text') {
+      const result = await deps.engine.previewText({ session: agent.session, seq })
+      return result.ok ? contractSuccess(result.value) : previewFailure(result)
     }
+    const result = await deps.engine.preview({ session: agent.session, seq })
+    if (!result.ok) return previewFailure(result)
     const { headSeq, withdraw, files } = result.value
     return contractSuccess({
       headSeq,
       withdraw,
-      files: files.available
-        ? { available: true, changes: files.changes, skipped: files.skipped }
-        : { available: false, reason: files.reason },
+      files,
     })
   }
 

@@ -63,6 +63,9 @@ POST /api/dsh-rewind/v1/preview
 
 `seq` may be replaced by `messageId`; give exactly one (the host resolves it).
 
+`parts` is optional: `text` returns `{headSeq, withdraw}` (log only); omitted or `all`
+(the default) also returns `files`. Any other value is `bad-request`.
+
 ```json
 {
   "headSeq": 137,
@@ -177,7 +180,7 @@ The set is closed for v1. All seven are reachable and tested.
 
 | Code | HTTP | Meaning | Caller action |
 | --- | --- | --- | --- |
-| `bad-request` | 400 | Missing or conflicting `seq`/`messageId`, non-integer `seq`/`headSeq`, invalid `mode`, or the body is not JSON. | Fix the request. |
+| `bad-request` | 400 | Missing or conflicting `seq`/`messageId`, non-integer `seq`/`headSeq`, invalid `parts`/`mode`, or the body is not JSON. | Fix the request. |
 | `session-not-found` | 404 | No live agent is attached to `sessionId`. | Open the session. |
 | `target-missing` | 404 | The target (`seq`, or a `messageId` that resolves to none) is not a rewindable human user message (unknown, not human, or cut from the surface). | Choose another target. |
 | `head-changed` | 409 | The session head differs from `headSeq`. | Preview again. |

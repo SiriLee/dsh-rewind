@@ -77,10 +77,14 @@ export type FilesPreview =
   }
   | { readonly available: false; readonly reason: AvailabilityReason }
 
-/** Result of `preview`: the session head plus the two effect descriptions. */
-export interface PreviewValue {
+/** Result of the log-only `preview` part: the head binding and the withdrawal. */
+export interface PreviewTextValue {
   readonly headSeq: number
   readonly withdraw: Withdraw
+}
+
+/** Result of the default `preview`: the text part plus the file effect. */
+export interface PreviewValue extends PreviewTextValue {
   readonly files: FilesPreview
 }
 
@@ -301,6 +305,26 @@ export class RewindEngine {
           headSeq: input.session.seq - 1,
           withdraw: withdrawOf(events, plan.targetSeq),
           files,
+        },
+      }
+    } catch (error) {
+      return this.failure(error)
+    }
+  }
+
+  /** The log-only preview part; never touches the checkpoint store. */
+  async previewText(input: {
+    readonly session: Session
+    readonly seq: number
+  }): Promise<EngineResult<PreviewTextValue>> {
+    try {
+      const events = await readLog(input.session)
+      const plan = planOf(events, input.session, input.seq)
+      return {
+        ok: true,
+        value: {
+          headSeq: input.session.seq - 1,
+          withdraw: withdrawOf(events, plan.targetSeq),
         },
       }
     } catch (error) {
