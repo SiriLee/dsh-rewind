@@ -122,8 +122,24 @@ export interface RewindEngineDeps {
 
 /** The target's `user/message` id, or undefined when the event is not one. */
 export function targetMessageIdOf(session: Session, targetSeq: number): string | undefined {
-  const event = session.snapshotEvents().find(candidate => candidate.seq === targetSeq)
+  // `seq` indexes the log directly (the seq = log.length contiguity contract).
+  const event = session.snapshotEvents()[targetSeq]
   return event?.type === 'user/message' ? event.data.id : undefined
+}
+
+/**
+ * The target's seq for one durable `user/message` id, or undefined. The
+ * official user-action slot addresses a message by identity, so this is the
+ * only lookup the v1 routes need for it.
+ */
+export function seqOfUserMessage(session: Session, messageId: string): number | undefined {
+  const events = session.snapshotEvents()
+  // Clicks target recent messages far more often than old ones.
+  for (let index = events.length - 1; index >= 0; index--) {
+    const event = events[index]!
+    if (event.type === 'user/message' && event.data.id === messageId) return event.seq
+  }
+  return undefined
 }
 
 /** Build the host-independent session facts the store loader needs. */

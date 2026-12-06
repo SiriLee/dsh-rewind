@@ -1,5 +1,5 @@
 /**
- * The official user/steering row shape the A2 mount takes over, shared by the
+ * The official steering row shape the A2 mount takes over, shared by the
  * mount probes and the client-lifecycle wiring test: a `memo` component (like
  * the real `UserMessageNodeView`) returning a bubble element whose `actions`
  * prop builds the actions row, and an actions row that takes `extraActions`
@@ -36,8 +36,8 @@ export const officialRow = memo(function OfficialUserRow(): ReactNode {
   return createElement(Bubble, { text: ROW_TEXT, actions: () => createElement(ActionsRow, {}) })
 })
 
-/** The props the real keyed slot composes for a user/steering row. */
+/** The props the real keyed slot composes for a steering row. */
 export const ROW_PROPS: Record<string, unknown> = {
   sessionId: 's1',
-  node: { kind: 'user', data: { seq: 7, time: 1_700_000_000_000 } },
+  node: { kind: 'steering', data: { seq: 7, time: 1_700_000_000_000 } },
 }

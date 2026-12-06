@@ -91,8 +91,15 @@ export type PreviewOutcome = { readonly kind: 'success'; readonly value: Preview
 /** A settled commit call; `null` is a timeout/transport failure. */
 export type CommitOutcome = { readonly kind: 'success'; readonly value: CommitValue } | ContractFailure | null
 
+/**
+ * One rewind target: the log seq (commands and the steering row) or the
+ * durable message id (the official `conversation.chat.user-actions` slot,
+ * whose owner props carry no seq). The host resolves the id.
+ */
+export type RewindTarget = number | string
+
 /** Fetch one target's preview; the popover's registered transport. */
-export type PreviewCall = (sessionId: string, seq: number) => Promise<PreviewOutcome>
+export type PreviewCall = (sessionId: string, target: RewindTarget) => Promise<PreviewOutcome>
 
 type QueryRoute = 'preview' | 'commit' | 'candidates'
 
@@ -234,28 +241,39 @@ export async function candidatesOverApi(sessionId: string): Promise<readonly Rew
   }
 }
 
+/** One target's wire field: `seq` for a log position, `messageId` for identity. */
+function targetBody(target: RewindTarget): { readonly seq: number } | { readonly messageId: string } {
+  return typeof target === 'number' ? { seq: target } : { messageId: target }
+}
+
+/** One target's log label (`@seq` or `#messageId`). */
+function targetLabel(target: RewindTarget): string {
+  return typeof target === 'number' ? `@${target}` : `#${target}`
+}
+
 /** Describe what a commit would do. */
-export async function previewOverApi(sessionId: string, seq: number): Promise<PreviewOutcome> {
+export async function previewOverApi(sessionId: string, target: RewindTarget): Promise<PreviewOutcome> {
+  const label = targetLabel(target)
   try {
     const request = init(AbortSignal.timeout(TIMEOUT_MS))
-    request.body = JSON.stringify({ sessionId, seq })
+    request.body = JSON.stringify({ sessionId, ...targetBody(target) })
     const response = await fetch('./api/dsh-rewind/v1/preview', request)
     const result = await settle(response, 'preview')
     if (!result.ok) {
-      rewindLog.warn('preview', `preview request failed for @${seq}`, result.error)
+      rewindLog.warn('preview', `preview request failed for ${label}`, result.error)
       return failure(result)
     }
     if (!isPreviewValue(result.value)) {
-      rewindLog.warn('preview', `preview request returned an invalid result for @${seq}`)
+      rewindLog.warn('preview', `preview request returned an invalid result for ${label}`)
       return { kind: 'error', code: 'internal', message: 'invalid preview response' }
     }
     return { kind: 'success', value: result.value }
   } catch (error) {
     if (isAbort(error)) {
-      rewindLog.warn('preview', `preview request timed out for @${seq}`)
+      rewindLog.warn('preview', `preview request timed out for ${label}`)
       return null
     }
-    rewindLog.warn('preview', `preview request threw for @${seq}`, error)
+    rewindLog.warn('preview', `preview request threw for ${label}`, error)
     return { kind: 'error', code: 'internal', message: error instanceof Error ? error.message : String(error) }
   }
 }
@@ -263,30 +281,31 @@ export async function previewOverApi(sessionId: string, seq: number): Promise<Pr
 /** Execute the requested effects against the previewed head. */
 export async function commitOverApi(
   sessionId: string,
-  seq: number,
+  target: RewindTarget,
   headSeq: number,
   mode: 'conversation' | 'files' | 'both',
 ): Promise<CommitOutcome> {
+  const label = targetLabel(target)
   try {
     const request = init(AbortSignal.timeout(TIMEOUT_MS))
-    request.body = JSON.stringify({ sessionId, seq, headSeq, mode })
+    request.body = JSON.stringify({ sessionId, ...targetBody(target), headSeq, mode })
     const response = await fetch('./api/dsh-rewind/v1/commit', request)
     const result = await settle(response, 'commit')
     if (!result.ok) {
-      rewindLog.warn('commit', `commit request failed for @${seq}`, result.error)
+      rewindLog.warn('commit', `commit request failed for ${label}`, result.error)
       return failure(result)
     }
     if (!isCommitValue(result.value)) {
-      rewindLog.warn('commit', `commit request returned an invalid result for @${seq}`)
+      rewindLog.warn('commit', `commit request returned an invalid result for ${label}`)
       return { kind: 'error', code: 'internal', message: 'invalid commit response' }
     }
     return { kind: 'success', value: result.value }
   } catch (error) {
     if (isAbort(error)) {
-      rewindLog.warn('commit', `commit request timed out for @${seq}`)
+      rewindLog.warn('commit', `commit request timed out for ${label}`)
       return null
     }
-    rewindLog.warn('commit', `commit request threw for @${seq}`, error)
+    rewindLog.warn('commit', `commit request threw for ${label}`, error)
     return { kind: 'error', code: 'internal', message: error instanceof Error ? error.message : String(error) }
   }
 }

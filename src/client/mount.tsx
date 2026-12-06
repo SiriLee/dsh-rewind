@@ -1,6 +1,8 @@
 /**
- * A2 element-tree mount: one extra action inside the official user/steering
- * message rows.
+ * A2 element-tree mount: one extra action inside the official steering row.
+ * Durable user rows use the official `conversation.chat.user-actions` slot
+ * (`./action.tsx`), so this private seam stays only where the harness has no
+ * action seat.
  *
  * The actions row is built by the official renderer, so the action can only be
  * added while that row is constructed. The mount takes over the slot entry's
@@ -27,11 +29,11 @@ import { rewindLog } from './log.ts'
 /** The keyed slot whose entries render one Chat row per node kind. */
 const CHAT_NODE_SLOT = 'conversation.chat.node'
 
-/** Row keys whose actions row carries the action (user and steering share one renderer). */
-const ROW_KEYS: ReadonlySet<string> = new Set(['user', 'steering'])
+/** The one row key this private seam still serves. */
+const ROW_KEY = 'steering'
 
 /**
- * The shipped user/steering rows register at the default priority. A shadow
+ * The shipped steering row registers at the default priority. A shadow
  * may sit in front and delegate by excluding its own identity, so only the
  * default-priority entry is safe to take over.
  */
@@ -105,7 +107,7 @@ function targetOf(props: Record<string, unknown>): Omit<RowAction, 'text'> | und
  * Wrap one official renderer so the actions row it constructs gains the action.
  * The renderer is invoked directly instead of being rendered as an element:
  * only the element it returns exposes the actions constructor to rewrite. Safe
- * while the row renderer stays hook-free (the user/steering renderer is today).
+ * while the row renderer stays hook-free (the steering renderer is today).
  * @param official - the official renderer, called with the composed row props.
  * @param render - the action element factory.
  * @param onFault - receives a failed action render (the row is still kept).
@@ -143,7 +145,7 @@ function rowWithAction(official: Renderer, render: RowActionRenderer, onFault: (
 }
 
 /**
- * Take over the user/steering row components so every rendered row's actions row
+ * Take over the steering row component so every rendered row's actions row
  * carries `render`'s element.
  *
  * Ledger methods are always called on `slots` itself: the live service is a
@@ -197,7 +199,7 @@ export function installRowAction({ slots, render }: RowActionMount): () => void 
     let changed = false
     for (const entry of readEntries(CHAT_NODE_SLOT)) {
       const key = entry.options.key
-      if (key === undefined || !ROW_KEYS.has(key)) continue
+      if (key !== ROW_KEY) continue
       // Decorate only the shipped row: a shadow resolves its delegate by
       // excluding its own identity, so replacing that identity would recurse.
       if ((entry.options.priority ?? SHIPPED_ROW_PRIORITY) !== SHIPPED_ROW_PRIORITY) continue

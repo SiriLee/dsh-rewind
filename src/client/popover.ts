@@ -15,7 +15,7 @@
  */
 
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { PreviewCall, PreviewOutcome } from './host-api.ts'
+import type { PreviewCall, PreviewOutcome, RewindTarget } from './host-api.ts'
 import { availabilityKey, contractErrorKey } from './errors.ts'
 import type { RewindKey } from './locales.ts'
 import { rewindLog } from './log.ts'
@@ -26,8 +26,8 @@ type Translate = (key: RewindKey, params?: Record<string, unknown>) => string
 
 export interface PopoverOptions {
   readonly session: SessionFace
-  /** The target message seq. */
-  readonly seq?: number
+  /** The target message: its log seq, or its durable message id. */
+  readonly target?: RewindTarget
   readonly preview: string
   /** The element the popover is positioned against (outside-click ignore target). */
   readonly anchor: HTMLElement
@@ -177,7 +177,7 @@ function moveFocusByKey(root: HTMLElement, event: KeyboardEvent): boolean {
 /** The narrowed popover identity (guarded before the mode flow). */
 interface DurablePopoverOptions {
   readonly session: SessionFace
-  readonly seq: number
+  readonly target: RewindTarget
   readonly anchor: HTMLElement
   readonly t: Translate
   readonly onRewind: (mode: 'conversation' | 'both') => void
@@ -191,7 +191,7 @@ interface DurablePopoverOptions {
  * probe again here would repeat the disk comparison.
  */
 function renderImpactStep(root: HTMLElement, opts: DurablePopoverOptions, back: () => void, recheck: () => void, cached?: PreviewOutcome): void {
-  const { session, seq, t } = opts
+  const { session, target, t } = opts
   const impact = el('div', CLASS.popoverImpact, t('popover.impact.loading'))
   const actions = el('div', CLASS.popoverActions)
   const backButton = document.createElement('button')
@@ -212,7 +212,7 @@ function renderImpactStep(root: HTMLElement, opts: DurablePopoverOptions, back: 
   recheck()
 
   void (async () => {
-    const outcome = cached ?? await opts.previewCall(session.sessionId, seq)
+    const outcome = cached ?? await opts.previewCall(session.sessionId, target)
     if (outcome === null) {
       impact.textContent = t('popover.impact.failed', { message: 'preview request timed out' })
       return
@@ -254,7 +254,7 @@ function renderImpactStep(root: HTMLElement, opts: DurablePopoverOptions, back: 
   })().catch((error: unknown) => {
     // The step still has to settle, but an unexpected fault is the only trace a
     // report can carry — never swallow it.
-    rewindLog.error('preview', `impact step failed for @${seq}`, error)
+    rewindLog.error('preview', `impact step failed for ${target}`, error)
     impact.textContent = t('popover.impact.failed', { message: 'unexpected error' })
   }).finally(() => { recheck() })
 }
@@ -393,15 +393,15 @@ export function openPopover(opts: PopoverOptions): void {
     openRetractPopover(opts)
     return
   }
-  const { session, seq, preview, anchor, t } = opts
+  const { session, target, preview, anchor, t } = opts
   const onRewind = opts.onRewind
-  if (seq === undefined || onRewind === undefined) return
+  if (target === undefined || onRewind === undefined) return
   liveSessionId = opts.session.sessionId
   liveComposerFocus = opts.focusComposer ?? null
   markOpen(anchor)
   const durableOpts: DurablePopoverOptions = {
     session,
-    seq,
+    target,
     anchor,
     t,
     onRewind,
@@ -495,7 +495,7 @@ export function openPopover(opts: PopoverOptions): void {
   // admission, unmatched line, never-settled wait) becomes the error state that
   // shows the reason and hides the entry — never a step stuck on "checking…".
   void (async () => {
-    const outcome = await durableOpts.previewCall(session.sessionId, seq)
+    const outcome = await durableOpts.previewCall(session.sessionId, target)
     impactOutcome = outcome
     if (outcome !== null && outcome.kind === 'success') {
       // The public button face may not know the target text; preview does.

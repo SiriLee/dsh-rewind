@@ -59,6 +59,14 @@ describe('previewOverApi', () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal)
   })
 
+  it('posts a durable message id instead of a seq', async () => {
+    const fetchMock = stubFetch(async () => jsonResponse({ ok: true, value: previewValue }))
+    await expect(previewOverApi('s1', 'm-1')).resolves.toEqual({ kind: 'success', value: previewValue })
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('./api/dsh-rewind/v1/preview')
+    expect(init).toMatchObject({ body: JSON.stringify({ sessionId: 's1', messageId: 'm-1' }) })
+  })
+
   it('keeps the stable failure code', async () => {
     stubFetch(async () => jsonResponse({
       ok: false,

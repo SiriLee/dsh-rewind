@@ -17,7 +17,7 @@ import { createRoot, type Root } from 'react-dom/client'
 // jsdom + React act: the environment must opt in so act() does not warn.
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-import { rewindActionRenderer } from '../src/client/action.tsx'
+import { rewindActionRenderer, rewindSlotEntry } from '../src/client/action.tsx'
 import type { TakeoverSnapshot, TakeoverStore } from '../src/client/claim.ts'
 import { installRowAction, type RowAction, type SlotLedger } from '../src/client/mount.tsx'
 import { CLASS } from '../src/client/styles.ts'
@@ -140,7 +140,7 @@ afterEach(() => {
 
 describe('row takeover', () => {
   it('appends the action to the official actions row and keeps the row intact', () => {
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const opened: { row: RowAction; anchor: HTMLElement }[] = []
     const dispose = installRowAction({
       slots: ledger,
@@ -165,12 +165,14 @@ describe('row takeover', () => {
     dispose()
   })
 
-  it('takes over the steering row too', () => {
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
+  it('leaves the user entry to the official action slot', () => {
+    const ledger = new FakeLedger([
+      { component: officialRow, options: { key: 'user' } },
+      { component: officialRow, options: { key: 'steering' } },
+    ])
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
-    expect(ledger.store[0]!.component).not.toBe(officialRow)
-    const container = render(ledger.store[0]!.component)
-    expect(container.querySelector('[data-extra]')).not.toBeNull()
+    expect(ledger.store[0]!.component).toBe(officialRow)
+    expect(ledger.store[1]!.component).not.toBe(officialRow)
     dispose()
   })
 
@@ -184,13 +186,13 @@ describe('row takeover', () => {
     function Shadow(props: Props): ReactNode {
       // Mirrors a delegating shadow: the lowest-priority entry that is not this component.
       const inner = ledger.entries()
-        .filter(entry => entry.options.key === 'user' && entry.component !== Shadow)
+        .filter(entry => entry.options.key === 'steering' && entry.component !== Shadow)
         .sort((a, b) => (a.options.priority ?? 0) - (b.options.priority ?? 0))[0]?.component
       return createElement(inner as (props: Props) => ReactNode, props)
     }
     ledger.store.push(
-      { component: Shadow, options: { key: 'user', priority: -100 } },
-      { component: shipped, options: { key: 'user' } },
+      { component: Shadow, options: { key: 'steering', priority: -100 } },
+      { component: shipped, options: { key: 'steering' } },
     )
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     expect(ledger.store[0]!.component).toBe(Shadow)
@@ -205,7 +207,7 @@ describe('row takeover', () => {
       received.push(props['renderSlotChain'])
       return officialRow.type()
     }
-    const ledger = new FakeLedger([{ component: shipped, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: shipped, options: { key: 'steering' } }])
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     const container = render(ledger.store[0]!.component, rowProps({ renderSlotChain: chain }))
     expect(received).toEqual([chain])
@@ -220,7 +222,7 @@ describe('row takeover', () => {
         actions: () => createElement(ActionsRow, { extraActions: createElement('i', { 'data-existing': '' }) }),
       })
     })
-    const ledger = new FakeLedger([{ component: withExtra, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: withExtra, options: { key: 'steering' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: rewindActionRenderer(t, () => true, () => {}, takeoverStore()),
@@ -231,7 +233,7 @@ describe('row takeover', () => {
   })
 
   it('leaves a row without an actions constructor untouched', () => {
-    const ledger = new FakeLedger([{ component: rowWithoutActions, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: rowWithoutActions, options: { key: 'steering' } }])
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     const container = render(ledger.store[0]!.component)
     expect(container.textContent).toContain('plain row')
@@ -243,7 +245,7 @@ describe('row takeover', () => {
     const badActions = memo(function BadActions(): ReactNode {
       return createElement(Bubble, { text: ROW_TEXT, actions: () => 'not an element' })
     })
-    const ledger = new FakeLedger([{ component: badActions, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: badActions, options: { key: 'steering' } }])
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     const container = render(ledger.store[0]!.component)
     expect(container.textContent).toContain('message body')
@@ -254,7 +256,7 @@ describe('row takeover', () => {
   it('reports a failed action render, keeping the official actions row', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined)
     const ours = (): unknown[][] => warn.mock.calls.filter(call => call[0] === '[dsh-rewind:action]')
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: () => { throw new Error('render boom') },
@@ -270,7 +272,7 @@ describe('row takeover', () => {
   })
 
   it('leaves a row alone when the node carries no rewind address', () => {
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     const container = render(ledger.store[0]!.component, { sessionId: 's1', node: { kind: 'user', data: {} } })
     expect(container.querySelector('[data-copy]')).not.toBeNull()
@@ -281,7 +283,7 @@ describe('row takeover', () => {
   it('skips entries it cannot render and rows of other kinds', () => {
     const ledger = new FakeLedger([
       { component: officialRow, options: { key: 'assistant' } },
-      { component: { not: 'callable' }, options: { key: 'user' } },
+      { component: { not: 'callable' }, options: { key: 'steering' } },
     ])
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     expect(ledger.store[0]!.component).toBe(officialRow)
@@ -292,7 +294,7 @@ describe('row takeover', () => {
   it('wraps an entry registered after the mount', () => {
     const ledger = new FakeLedger()
     const dispose = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
-    ledger.store.push({ component: officialRow, options: { key: 'user' } })
+    ledger.store.push({ component: officialRow, options: { key: 'steering' } })
     ledger.notify()
     expect(ledger.store[0]!.component).not.toBe(officialRow)
     expect(render(ledger.store[0]!.component).querySelector('[data-extra]')).not.toBeNull()
@@ -300,7 +302,7 @@ describe('row takeover', () => {
   })
 
   it('nudges the ledger version once per takeover so a mounted row re-reads its identity', () => {
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({ slots: ledger, render: () => null })
     expect(ledger.tickKeys).toHaveLength(1)
     // A later registration notification takes nothing over, so it must not nudge again.
@@ -316,7 +318,7 @@ describe('row takeover', () => {
 
 describe('teardown', () => {
   it('restores the official component identity and removes the action', () => {
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const disposal = installRowAction({ slots: ledger, render: () => createElement('i', { 'data-extra': '' }) })
     const wrapped = ledger.store[0]!.component
     const container = render(wrapped)
@@ -331,7 +333,7 @@ describe('teardown', () => {
 
   it('restores only the identity it still owns', () => {
     // A later takeover of the same entry is not ours to undo.
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const disposal = installRowAction({ slots: ledger, render: () => null })
     const later = (): null => null
     ledger.store[0]!.component = later
@@ -342,7 +344,7 @@ describe('teardown', () => {
 
 describe('action eligibility', () => {
   it('renders nothing for a row whose session cannot rewind', () => {
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: rewindActionRenderer(t, () => false, () => { throw new Error('must not open') }, takeoverStore()),
@@ -357,7 +359,7 @@ describe('action eligibility', () => {
 describe('takeover claim', () => {
   it('removes the row action while a claim is present and restores it on release', () => {
     const takeover = takeoverStore()
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: rewindActionRenderer(t, () => true, () => {}, takeover),
@@ -375,7 +377,7 @@ describe('takeover claim', () => {
 
   it('keeps the action under uiOwner self even while a claim is present', () => {
     const takeover = takeoverStore({ owner: 'self', claim: 'my-theme', claimed: false, buttonTaken: false, buttonYield: false })
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: rewindActionRenderer(t, () => true, () => {}, takeover),
@@ -387,7 +389,7 @@ describe('takeover claim', () => {
 
   it('removes the row action under a button takeover and restores it on release', () => {
     const takeover = takeoverStore()
-    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'user' } }])
+    const ledger = new FakeLedger([{ component: officialRow, options: { key: 'steering' } }])
     const dispose = installRowAction({
       slots: ledger,
       render: rewindActionRenderer(t, () => true, () => {}, takeover),
@@ -401,5 +403,17 @@ describe('takeover claim', () => {
     act(() => { takeover.set({ owner: 'auto', claim: undefined, claimed: false, buttonTaken: false, buttonYield: false }) })
     expect(rewoundButton(container)).not.toBeNull()
     dispose()
+  })
+})
+
+describe('user-action slot entry', () => {
+  it('renders the gated button and opens the message by identity', () => {
+    const opened: { target: { sessionId: string; messageId: string }; anchor: HTMLElement }[] = []
+    const Entry = rewindSlotEntry(t, () => true, (target, anchor) => opened.push({ target, anchor }), takeoverStore())
+    const container = render(Entry, { sessionId: 's1', messageId: 'm-1' })
+    const button = rewoundButton(container)
+    act(() => { button!.click() })
+    expect(opened[0]!.target).toEqual({ sessionId: 's1', messageId: 'm-1' })
+    expect(opened[0]!.anchor).toBe(button)
   })
 })
