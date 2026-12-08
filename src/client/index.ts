@@ -25,6 +25,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // removed `SessionListState.current`, so main-view ownership is read from the
 // label the ui-session plugin contributes to `SessionReferenceSourceMap`).
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import { isMobileDevice } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   rewindOptionsFromCandidates,
   type RewindCandidate,
@@ -232,6 +233,9 @@ export function apply(ctx: ClientContext): void {
     /** Locale switches re-render the pending layer's portaled labels. */
     const subscribeLocale = (cb: () => void): (() => void) => ctx.locale.subscribe(cb)
 
+    /** Phones and tablets require an explicit tap for text input. */
+    const mobile = isMobileDevice()
+
     /**
      * The session's composer facade (draft write + focus), resolved lazily
      * through `ctx.get`; `scope` is reached via `sessions.scope`. Never throws.
@@ -243,7 +247,10 @@ export function apply(ctx: ClientContext): void {
       if (input === undefined || scope === undefined) return undefined
       return {
         setDraft: (draft: string) => { input.for(scope).setDraft(draft) },
-        focus: () => { input.for(scope).focus() },
+        focus: () => {
+          // Mobile: let the user's tap focus and reveal the composer.
+          if (!mobile) input.for(scope).focus()
+        },
       }
     }
 

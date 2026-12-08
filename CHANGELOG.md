@@ -10,6 +10,18 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.2.3-alpha.4 <0.3.0-0`（内测版）
 
+### 问题修复
+
+- **手机端回退后不再出现键盘已弹出、输入框却被遮住的状态。** 移动端不再自动聚焦输入框，遵循 DSH 的文本输入焦点策略，由用户点击唤起键盘；桌面端仍在回退后交还焦点。 @SiriLee
+
+---
+
+> DSH `>=0.2.3-alpha.4 <0.3.0-0` supported. Internal alpha.
+
+### Bug Fixes
+
+- **The composer no longer stays hidden under the keyboard after a rewind on phones.** Mobile leaves text-input focus to the user's tap, following DSH's text-input focus policy; desktop still returns focus after a rewind. @SiriLee
+
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.27.0-alpha.1...vNEXT
 
 ## [0.27.0-alpha.1] - 2026-12-06

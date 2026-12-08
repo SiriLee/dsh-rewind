@@ -13,6 +13,11 @@
  */
 import { cloneElement, createElement, useState, type ReactElement, type ReactNode } from 'react'
 
+/** The real device check; defaults to desktop. */
+export function isMobileDevice(): boolean {
+  return false
+}
+
 /** The real `Switch` contract: a controlled `role="switch"` button with a label. */
 export function Switch({ checked, onChange, label, disabled = false, title, className }: {
   readonly checked: boolean
