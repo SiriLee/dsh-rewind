@@ -18,7 +18,7 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 import { REWIND_MARKER_CONTENT, REWIND_MARKER_SOURCE } from './marker.ts'
-import { isHumanUserMessageEvent, planRewind, RewindError, type RewindPlan } from './rewind.ts'
+import { isHumanUserMessageEvent, planRewind, resolveLiveTarget, RewindError, type RewindPlan } from './rewind.ts'
 import {
   SnapshotStore,
   UnknownStoreVersionError,
@@ -260,9 +260,13 @@ function withdrawOf(events: readonly SessionEvent[], targetSeq: number): Withdra
 }
 
 /** Resolve one seq into a validated plan over the same log snapshot, or `target-missing`. */
-function planOf(events: readonly SessionEvent[], session: Session, seq: number): RewindPlan {
+function planOf(events: readonly SessionEvent[], seq: number): RewindPlan {
   try {
-    return planRewind(events, session.surface.nodes, seq)
+    const live = resolveLiveTarget(events, seq)
+    if (live.seq === undefined) {
+      throw new EngineFailureError('target-missing', `no live user message for row seq ${seq}`)
+    }
+    return planRewind(events, live.nodes, live.seq)
   } catch (error) {
     if (error instanceof RewindError) {
       throw new EngineFailureError('target-missing', error.message)
@@ -293,7 +297,7 @@ export class RewindEngine {
   }): Promise<EngineResult<PreviewValue>> {
     try {
       const events = await readLog(input.session)
-      const plan = planOf(events, input.session, input.seq)
+      const plan = planOf(events, input.seq)
       const files = await this.previewFiles(input.session, targetMessageIdOf(events, plan.targetSeq))
       return {
         ok: true,
@@ -345,7 +349,7 @@ export class RewindEngine {
           // surface eligibility is checked before the running-turn refusal, as
           // before.
           const events = await readLog(session)
-          const plan = planOf(events, session, input.seq)
+          const plan = planOf(events, input.seq)
           if (agent.status !== 'idle') {
             throw new EngineFailureError('turn-running', 'the turn is still running')
           }
@@ -367,7 +371,7 @@ export class RewindEngine {
         // Plan after quiescence: a tool result appended while the turn stopped
         // belongs to the withdrawn surface and must be inside the marker range.
         const events = await readLog(session)
-        const plan = planOf(events, session, input.seq)
+        const plan = planOf(events, input.seq)
         const messageId = targetMessageIdOf(events, plan.targetSeq)
         dropPendingSteering(agent)
         session.append('user/message', buildMarker(), {

@@ -95,6 +95,65 @@ export function isHumanUserMessageEvent(
   return isUserMessageEvent(event) && event.data.source.kind === 'user'
 }
 
+/** Resolved target for a transcript row seq. */
+export interface LiveTarget {
+  /** Surface node seqs, in the same order the session fold produces them. */
+  readonly nodes: readonly number[]
+  /** The seq currently holding the row's slot, or undefined when it was withdrawn. */
+  readonly seq: number | undefined
+}
+
+/**
+ * Resolve a transcript seq to the seq that currently occupies its slot.
+ *
+ * A surface `replace` produces no transcript row: the row keeps the shadowed
+ * event's seq. `dsh-edit-turn` rewrites prompts that way, so the rewind action
+ * can hand over a seq that already left the surface. Follow the replacement
+ * chain recorded by the same fold the session applies.
+ *
+ * The fold mirrors `applySurfacePlan`: `replace` covers the index range
+ * `[indexOf(startSeq), indexOf(endSeq)]` and splices the replacement into the
+ * start position, so a valid op may read `[76..71]` when seq numbers are
+ * compared directly.
+ *
+ * @param events - the full session event log.
+ * @param seq - the seq carried by the transcript row.
+ * @returns the fold's nodes plus the live seq, or `undefined` when withdrawn.
+ */
+export function resolveLiveTarget(
+  events: readonly SessionEvent[],
+  seq: number,
+): LiveTarget {
+  const nodes: number[] = []
+  const remap = new Map<number, number>()
+  for (const event of events) {
+    const op = event.surfaceOp
+    if (op === undefined || op === null) continue
+    if (op === 'append') {
+      nodes.push(event.seq)
+      continue
+    }
+    const start = nodes.indexOf(op.startSeq)
+    const end = nodes.indexOf(op.endSeq)
+    // A log window that starts mid-history has no fold for an older op: skip it
+    // rather than dropping the whole surface.
+    if (start === -1 || end === -1 || start > end) continue
+    for (const shadowed of nodes.slice(start, end + 1)) remap.set(shadowed, event.seq)
+    nodes.splice(start, end - start + 1, event.seq)
+  }
+  if (nodes.includes(seq)) return { nodes, seq }
+  let current = seq
+  const seen = new Set<number>()
+  while (!seen.has(current)) {
+    seen.add(current)
+    const next = remap.get(current)
+    if (next === undefined) return { nodes, seq: undefined }
+    current = next
+    if (nodes.includes(current)) return { nodes, seq: current }
+  }
+  return { nodes, seq: undefined }
+}
+
 /** Join the text blocks of a message into one plain string. */
 export function messagePreview(message: UserMessage): string {
   const text = message.content
