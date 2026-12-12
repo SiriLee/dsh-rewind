@@ -424,8 +424,8 @@ describe('user-action slot entry', () => {
 
   it('renders the gated button and opens the message by identity', () => {
     const opened: { target: { sessionId: string; messageId: string }; anchor: HTMLElement; text: string }[] = []
-    const Entry = rewindSlotEntry(t, () => true, (target, anchor, text) => opened.push({ target, anchor, text }), takeoverStore())
-    const container = render(Entry, { sessionId: 's1', messageId: 'm-1', useChat: useChatOver([]) })
+    const Entry = rewindSlotEntry(() => true, (target, anchor, text) => opened.push({ target, anchor, text }), takeoverStore())
+    const container = render(Entry, { sessionId: 's1', messageId: 'm-1', useChat: useChatOver([]), t })
     const button = rewoundButton(container)
     act(() => { button!.click() })
     expect(opened[0]!.target).toEqual({ sessionId: 's1', messageId: 'm-1' })
@@ -435,10 +435,11 @@ describe('user-action slot entry', () => {
 
   it('seeds the clicked message text from the chat store', () => {
     const opened: { text: string }[] = []
-    const Entry = rewindSlotEntry(t, () => true, (_target, _anchor, text) => opened.push({ text }), takeoverStore())
+    const Entry = rewindSlotEntry(() => true, (_target, _anchor, text) => opened.push({ text }), takeoverStore())
     const container = render(Entry, {
       sessionId: 's1',
       messageId: 'm-1',
+      t,
       useChat: useChatOver([{
         kind: 'user',
         data: {

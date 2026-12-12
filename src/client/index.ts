@@ -230,6 +230,9 @@ export function apply(ctx: ClientContext): void {
      */
     const isMainViewSession = (sessionId: string): boolean =>
       (ctx.sessions.list.getSnapshot().byId[sessionId as SessionId]?.retainedBy.mainView ?? 0) > 0
+    /** Whether the session is a side conversation, which this surface leaves alone. */
+    const isSideSession = (sessionId: string): boolean =>
+      ctx.sessions.list.getSnapshot().byId[sessionId as SessionId]?.origin === 'side'
     /** Locale switches re-render the pending layer's portaled labels. */
     const subscribeLocale = (cb: () => void): (() => void) => ctx.locale.subscribe(cb)
 
@@ -395,12 +398,13 @@ export function apply(ctx: ClientContext): void {
     const commandUi = ctx.get('commandUi') as CommandUiContract
 
     /**
-     * Whether a session may be rewound: bound, and not a direct subagent. The
-     * command stays available with no candidates so its picker can open empty.
+     * Whether a session may be rewound: bound, not a direct subagent, and not a
+     * side conversation. The command stays available with no candidates so its
+     * picker can open empty.
      */
     const canRewindIn = (sessionId: string): boolean => {
       const face = sessionOf(sessionId)
-      return face !== undefined && !isRewindInertSession(face.getSnapshot())
+      return face !== undefined && !isRewindInertSession(face.getSnapshot()) && !isSideSession(sessionId)
     }
 
     // A Host command owns its name. Read the Session's Host catalog at open /
@@ -588,9 +592,8 @@ export function apply(ctx: ClientContext): void {
     // bundle replaces its own entry instead of adding a second button.
     try {
       yield slots.inject(USER_ACTIONS_SLOT, () => slots.register(
-        { name: USER_ACTIONS_SLOT, id: 'dsh-rewind' },
+        { name: USER_ACTIONS_SLOT, id: 'dsh-rewind', locale: NS },
         rewindSlotEntry(
-          t,
           canRewindIn,
           (target, anchor, text) => { openRewindFor(target.sessionId, target.messageId, anchor, text) },
           takeover,

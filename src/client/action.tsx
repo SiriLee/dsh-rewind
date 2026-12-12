@@ -122,6 +122,7 @@ interface ChatNodeText {
 /** The session-standard `useChat` selector hook, structurally typed. */
 export interface UserActionSlotProps extends UserActionTarget {
   readonly useChat: <T>(selector: (snapshot: { readonly nodes: { values(): readonly ChatNodeText[] } }) => T) => T
+  readonly t: Translate
 }
 
 /** Join the node's text blocks, matching the host's withdrawal text. */
@@ -137,7 +138,6 @@ function textOf(nodes: { values(): readonly ChatNodeText[] }, messageId: string)
 
 /** The official `conversation.chat.user-actions` entry (durable message id). */
 export function rewindSlotEntry(
-  t: Translate,
   eligible: (sessionId: string) => boolean,
   open: (target: UserActionTarget, anchor: HTMLElement, text: string) => void,
   takeover: TakeoverStore,
@@ -147,7 +147,7 @@ export function rewindSlotEntry(
     // source, so the target line does not wait for the preview transport.
     const nodes = props.useChat(snapshot => snapshot.nodes)
     return gatedEntry(
-      t,
+      props.t,
       eligible,
       (target: UserActionTarget, anchor) => open(
         { sessionId: target.sessionId, messageId: target.messageId },
