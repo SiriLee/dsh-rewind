@@ -592,7 +592,7 @@ export function apply(ctx: ClientContext): void {
     // bundle replaces its own entry instead of adding a second button.
     try {
       yield slots.inject(USER_ACTIONS_SLOT, () => slots.register(
-        { name: USER_ACTIONS_SLOT, id: 'dsh-rewind', locale: NS },
+        { name: USER_ACTIONS_SLOT, id: 'dsh-rewind', locale: NS, order: 100 },
         rewindSlotEntry(
           canRewindIn,
           (target, anchor, text) => { openRewindFor(target.sessionId, target.messageId, anchor, text) },
