@@ -8,19 +8,33 @@ and the release steps are documented in
 
 ## [Unreleased]
 
-> 适配 DSH `>=0.2.3-alpha.4 <0.3.0-0`（内测版）
+> 适配 DSH `>=0.3.0-alpha.1 <0.4.0-0`（内测版）
 
 ### 问题修复
 
 - **手机端回退后不再出现键盘已弹出、输入框却被遮住的状态。** 移动端不再自动聚焦输入框，遵循 DSH 的文本输入焦点策略，由用户点击唤起键盘；桌面端仍在回退后交还焦点。 @SiriLee
+- **不再与官方 `@deepseek-ai/dsh-client-ui-rewind` 的 locale 命名空间冲突。** 客户端 locale 命名空间从 `rewind` 改为 `dsh-rewind`；两者同时启用时，user 行会分别出现“原地回退”和“fork 撤回”两个入口。 @SiriLee
+- **user 行回退按钮跟随语言切换刷新。** 按钮注册声明了 locale 座位，切换语言时按钮文案即时更新。 @SiriLee
+- **side 会话不再显示回退按钮。** 与 subagent 一样，side 会话被排除在回退入口之外；命令、user 行按钮和 steering takeover 共用该判断。 @SiriLee
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.3.0-alpha.1`。** `engines.dsh` 与 `@deepseek-ai/dsh-*` peers 改为 `>=0.3.0-alpha.1 <0.4.0-0`；`tools/execute` 跟随 exec-host 重命名改为读取 `exec.host`，绑定远端执行宿主的写操作仍不会写入本机检查点。 @SiriLee
 
 ---
 
-> DSH `>=0.2.3-alpha.4 <0.3.0-0` supported. Internal alpha.
+> DSH `>=0.3.0-alpha.1 <0.4.0-0` supported. Internal alpha.
 
 ### Bug Fixes
 
 - **The composer no longer stays hidden under the keyboard after a rewind on phones.** Mobile leaves text-input focus to the user's tap, following DSH's text-input focus policy; desktop still returns focus after a rewind. @SiriLee
+- **No longer collides with the official `@deepseek-ai/dsh-client-ui-rewind` locale namespace.** The client locale namespace moves from `rewind` to `dsh-rewind`; with both enabled, a user row offers the in-place rewind and the fork-based retract side by side. @SiriLee
+- **The user-row rewind action follows a live language switch.** The action declares the slot's locale seat, so its copy updates when the language changes. @SiriLee
+- **Side conversations no longer show the rewind action.** Like subagents, side conversations are excluded from every rewind entry; the command, user-row action, and steering takeover share the check. @SiriLee
+
+### Chores
+
+- **Align the compatibility target with DSH `0.3.0-alpha.1`.** `engines.dsh` and the `@deepseek-ai/dsh-*` peers move to `>=0.3.0-alpha.1 <0.4.0-0`; first-touch capture follows the exec-host rename to `exec.host`, so writes bound to a remote execution host stay out of local checkpoints. @SiriLee
 
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.27.0-alpha.1...vNEXT
 
