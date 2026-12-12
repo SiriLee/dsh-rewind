@@ -1,5 +1,5 @@
 /**
- * Client-side locale registry invariants: every shipped `rewind` dictionary
+ * Client-side locale registry invariants: every shipped `dsh-rewind` dictionary
  * covers the canonical key set and preserves its `{name}` placeholders. The
  * assertions are registry-driven, so shipping another language needs no edit
  * here.

@@ -1,4 +1,4 @@
-/** `rewind` namespace dictionaries for the client plugin. */
+/** `dsh-rewind` namespace dictionaries for the client plugin. */
 
 /** English dictionary — the canonical key set (the harness fallback language). */
 export const en = {
@@ -54,13 +54,13 @@ export const en = {
   'cleanup.unavailable': 'This plugin is not loaded, so it cannot be configured right now',
 } satisfies Record<string, string>
 
-/** The rewind namespace key union. */
+/** The dsh-rewind namespace key union. */
 export type RewindKey = keyof typeof en
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     /** The in-place rewind controls' copy. */
-    rewind: RewindKey
+    'dsh-rewind': RewindKey
   }
 }
 

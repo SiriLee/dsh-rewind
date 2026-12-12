@@ -76,7 +76,7 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
 // pages declare).
 export const inject = ['slots', 'sessions', 'locale', 'commandUi', 'configForms', 'remote', 'remote.commands']
 
-const NS = 'rewind'
+const NS = 'dsh-rewind'
 
 /** The harness-declared session slot the pending layer mounts through (renders portals only). */
 const HEADER_ACTIONS_SLOT = 'conversation.session.header.actions'
