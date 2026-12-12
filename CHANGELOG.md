@@ -10,6 +10,12 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.3.0-alpha.1 <0.4.0-0`（内测版）
 
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.0-alpha.1...vNEXT
+
+## [0.28.0-alpha.1] - 2026-12-12
+
+> 适配 DSH `>=0.3.0-alpha.1 <0.4.0-0`（内测版）
+
 ### 问题修复
 
 - **手机端回退后不再出现键盘已弹出、输入框却被遮住的状态。** 移动端不再自动聚焦输入框，遵循 DSH 的文本输入焦点策略，由用户点击唤起键盘；桌面端仍在回退后交还焦点。 @SiriLee
@@ -36,7 +42,7 @@ and the release steps are documented in
 
 - **Align the compatibility target with DSH `0.3.0-alpha.1`.** `engines.dsh` and the `@deepseek-ai/dsh-*` peers move to `>=0.3.0-alpha.1 <0.4.0-0`; first-touch capture follows the exec-host rename to `exec.host`, so writes bound to a remote execution host stay out of local checkpoints. @SiriLee
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.27.0-alpha.1...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.27.0-alpha.1...v0.28.0-alpha.1
 
 ## [0.27.0-alpha.1] - 2026-12-06
 
