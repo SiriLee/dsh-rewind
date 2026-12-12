@@ -90,14 +90,13 @@ The plugin's configuration entries are stored in the current Profile's config fi
 
 ## What this plugin changes
 
-The table compares DSH's default behavior, the official `@deepseek-ai/dsh-client-ui-rewind` (available since DSH 0.3.0, not installed by default), and this plugin:
+Compared with the default behavior:
 
-| Dimension | DSH default | Official plugin | This plugin |
-| --- | --- | --- | --- |
-| Conversation rewind | Branch into a new conversation | Branch into a new conversation and archive the source | **In-place rewind** — no new branch, no window switch, no leftover session copies |
-| Rewind target | Standard user messages | Standard user messages | **User messages and steering** — both read and unread steering can be rewound; read steering is already part of the conversation |
-| File restore | Manual restore / Git management | No file restore | **One-click restore** — restores changes together with the conversation, fitting agent workflows |
-| Restore dependencies | Often needs a Git repository or a full snapshot engine | Not applicable | **None** — works in any directory |
+| Dimension | Default behavior | This plugin |
+| --- | --- | --- |
+| Conversation rewind | Branch into a new conversation | **In-place rewind** — no new session branch, no window switch, no leftover session copies |
+| File restore | Manual restore / Git management | **One-click restore** — quickly undo changes together with the conversation, fitting agent workflows |
+| Restore dependencies | Often needs a Git repository or a full snapshot engine | **None** — works in any directory |
 
 ## How it works
 
