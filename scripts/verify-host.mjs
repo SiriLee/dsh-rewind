@@ -26,7 +26,7 @@ import { FileSystem, FsTargetKey, FsVersion } from '@deepseek-ai/dsh-fs'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
 import { Session } from '@deepseek-ai/dsh-session-store'
-import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { ArraySessionData, SessionDataService } from '@deepseek-ai/dsh-session-data'
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
@@ -42,7 +42,12 @@ await mkdir(wsDir, { recursive: true })
 /** Build a detached Session over a seed log (replaces the removed Session.create). */
 function newSession(id, seed, header, projections) {
   const log = checkSessionLog(id, header, seed, undefined, 'snapshot')
-  return Session.fromData(new ArraySessionData(log), { mode: 'create', projections })
+  return Session.fromData(new ArraySessionData(log, ctx.sessionData), { mode: 'create', projections })
+}
+
+class DetachedDataService extends SessionDataService {
+  async createData() { throw new Error('not used') }
+  async open() { throw new Error('not used') }
 }
 
 class FakeFs extends FileSystem {
@@ -71,6 +76,7 @@ const fakeSettings = {
 }
 
 const ctx = new Context()
+new DetachedDataService(ctx)
 ctx.provide('fs', new FakeFs(new Context()))
 ctx.provide('workingDirectory', { ensure: async () => wsDir })
 ctx.provide('agents', { get: id => agents.get(id) })

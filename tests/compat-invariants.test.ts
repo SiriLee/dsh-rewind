@@ -20,14 +20,13 @@
  *       their outputs are predictable.
  */
 import { describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
 import { GoalId } from '@deepseek-ai/dsh-goal'
 import { foldGoal } from '@deepseek-ai/dsh-goal'
 import { foldSessionTitle } from '@deepseek-ai/dsh-session-title'
 import { SessionId, type Session, type SessionSeq } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { apply as applySessionStats } from '@deepseek-ai/dsh-session-stats'
-import { applyRewind, assistantMessage, assertTurnTailOrdering, buildTurnedSession, newMeter, newSession, textMessage } from './helpers.ts'
+import { applyRewind, assistantMessage, assertTurnTailOrdering, buildTurnedSession, newDataContext, newMeter, newSession, textMessage } from './helpers.ts'
 import { planRewind } from '../src/rewind.ts'
 import { runScenario, SCENARIOS } from './scenarios.ts'
 
@@ -174,13 +173,15 @@ describe('I3 step/turn structure (probe: client ordering + step pairing)', () =>
 describe('I4 fold-service safety (probe: stats / title / goal)', () => {
   it('session-stats folds a rewound log without throwing and without a phantom turn', async () => {
     const session = buildTurnedSession() // turns 1 and 2, both closed
-    const ctx = new Context()
+    const ctx = newDataContext()
     new SessionProjectionRegistry(ctx)
     await applySessionStats(ctx)
     const registry = ctx.sessionProjections
+    const rebuilt = (): Session =>
+      newSession(session.id, session.snapshotEvents(), undefined, undefined, undefined, ctx.sessionData)
 
     // Fold the baseline log through a fresh registry cell (as a resume would).
-    const baseline = registry.snapshot(newSession(session.id, session.snapshotEvents())).values.sessionStats!
+    const baseline = registry.snapshot(rebuilt()).values.sessionStats!
     expect(baseline.turns).toBe(2)
     expect(baseline.steps).toBe(2)
 
@@ -193,7 +194,7 @@ describe('I4 fold-service safety (probe: stats / title / goal)', () => {
     // frame — the step count stays at the real turns' steps, and the reused
     // turn number creates no phantom turn. llmMs stays non-negative and near
     // zero for the marker.
-    const after = registry.snapshot(newSession(session.id, session.snapshotEvents())).values.sessionStats!
+    const after = registry.snapshot(rebuilt()).values.sessionStats!
     expect(after.turns).toBe(2)
     expect(after.steps).toBe(2)
     expect(after.llmMs).toBeGreaterThanOrEqual(0)

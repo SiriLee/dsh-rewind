@@ -208,10 +208,10 @@ describe('host mount lifecycle', () => {
     await mounted.dispose()
   })
 
-  it('records no first touch for a call bound to a remote environment', async () => {
+  it('records no first touch for a call bound to a remote host', async () => {
     const mounted = mount({ fs: true })
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
-    const session = newSession(SessionId('remote-environment-session'))
+    const session = newSession(SessionId('remote-host-session'))
     const target = join(root, 'remote.txt')
     const message = textMessage('remote')
     expect(await preStep(mounted, session, [message])).toMatchObject({ kind: 'enter' })
@@ -225,7 +225,7 @@ describe('host mount lifecycle', () => {
         arguments: { file_path: target },
         agent: { id: 'agent-1', session },
         signal: undefined,
-        environment: { id: 'ssh', cwd: '/remote' },
+        host: { id: 'ssh', cwd: '/remote' },
       } as never,
       (async () => {
         bodyRan = true

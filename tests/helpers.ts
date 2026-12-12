@@ -18,8 +18,8 @@ import {
   type SessionMessageProjection,
   type SessionSeq,
 } from '@deepseek-ai/dsh-session'
-import { Session as DetachedSession } from '@deepseek-ai/dsh-session-store'
-import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import SessionStore, { Session as DetachedSession } from '@deepseek-ai/dsh-session-store'
+import { ArraySessionData, SessionDataService } from '@deepseek-ai/dsh-session-data'
 import { createVolatile } from '@deepseek-ai/cosmokit'
 import {
   CompactionId,
@@ -34,15 +34,27 @@ import { Context } from '@deepseek-ai/cordis'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { TokenMeter } from '@deepseek-ai/dsh-token-meter'
 
-/**
- * Build a token meter whose context has the session-projections service
- * registered. DSH 0.1.2 (0.1.2-rc.1) made TokenMeter a cordis service that
- * requires `ctx.sessionProjections`; registering the projection registry on a
- * fresh context satisfies that, so the probe can `measure()` a session the way
- * a real harness consumer would.
- */
-export function newMeter(): TokenMeter {
+/** Minimal `sessionData` service for the detached fixtures; create/open are unused. */
+class DetachedDataService extends SessionDataService {
+  protected createData(): Promise<never> { throw new Error('not used') }
+  open(): Promise<never> { throw new Error('not used') }
+}
+
+/** A context with the `sessionData` service the detached fixtures bind. */
+export function newDataContext(): Context {
   const ctx = new Context()
+  new DetachedDataService(ctx)
+  return ctx
+}
+
+const fixturesContext = newDataContext()
+new SessionStore(fixturesContext)
+// The Store registers its kernel states on sessionData through an injected effect.
+await new Promise(resolve => { setTimeout(resolve, 0) })
+
+/** Build a token meter with the session-data and session-projections services registered. */
+export function newMeter(): TokenMeter {
+  const ctx = newDataContext()
   new SessionProjectionRegistry(ctx)
   return new TokenMeter(ctx)
 }
@@ -54,6 +66,7 @@ export function textMessage(text: string): UserMessage {
 /**
  * Build a detached Session over a seed log. Replaces the removed
  * `Session.create`: validate the log, wrap it in array data, construct.
+ * @param service - the `sessionData` service the data binds; defaults to the shared fixture context.
  */
 export function newSession(
   id: SessionId,
@@ -61,8 +74,9 @@ export function newSession(
   header?: SessionHeader,
   inheritedEventCount?: SessionLogOffset,
   projections?: readonly SessionMessageProjection[],
+  service: SessionDataService = fixturesContext.sessionData,
 ): Session {
-  const data = new ArraySessionData(checkSessionLog(id, header, seed, inheritedEventCount, 'snapshot'))
+  const data = new ArraySessionData(checkSessionLog(id, header, seed, inheritedEventCount, 'snapshot'), service)
   return DetachedSession.fromData(data, { mode: 'create', projections })
 }
 

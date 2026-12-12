@@ -201,8 +201,8 @@ async function captureFirstTouch(
   const agent = exec.agent
   if (agent === undefined) return
   if (isSubagentSession(agent.session)) return
-  // A remote-environment call edits that machine's files; a local checkpoint would capture the wrong file.
-  if (exec.environment !== undefined) return
+  // A call bound to a remote execution host edits that machine's files; a local checkpoint would capture the wrong file.
+  if (exec.host !== undefined) return
   const paths = mutationPathsOf(exec)
   if (paths.length === 0) return
   const cwd = await workingDirectory.ensure(agent, exec.signal)
