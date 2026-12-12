@@ -8,9 +8,59 @@ and the release steps are documented in
 
 ## [Unreleased]
 
-> 适配 DSH `>=0.3.0-alpha.1 <0.4.0-0`（内测版）
+> 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.0-alpha.1...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.0...vNEXT
+
+## [0.28.0] - 2026-12-12
+
+> 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
+
+本版汇总了自 `v0.26.0` 以来的主要变更。
+
+### 新增功能
+
+- **v1 可以用 `messageId` 指定回退目标，用户消息的回退按钮改挂官方动作槽。** `/v1/preview` 与 `/v1/commit` 接受 `seq` 或 `messageId`（二选一），未知 id 返回 `target-missing`；持久化用户消息的回退按钮注册在 `conversation.chat.user-actions`，与 Copy 等官方动作同列，并可与其他插件贡献的用户消息动作共存。steering 行仍走 takeover，未读 steering 仍走 DOM 层。（#112）@SiriLee
+
+### 问题修复
+
+- **实验性远程环境中的文件编辑不再写入本机检查点。** `write` / `edit` / `apply_patch` 绑定到远端 environment 时跳过 first-touch 采集，文件回退只覆盖本机文件，避免把远端编辑按同名本地路径记录、回退时还原错文件。 @SiriLee
+- **回退面板在 Firefox 与窄窗口中不再可能被裁出屏幕。** 定位改为按触发按钮与面板的实际尺寸计算：打开时选定上/下方向，滚动、缩放和面板尺寸变化时跟随触发按钮，并保持水平方向在窗口内；Firefox 专用的视口保护与 CSS anchor 依赖一并移除。（#114）@SiriLee
+- **从官方用户消息槽打开面板时，目标文本不再短暂为空。** 点击时从会话 chat store 读取该用户消息的文本块并预先填充，缺失时回退到 preview 返回的文本。 @SiriLee
+- **手机端回退后不再出现键盘已弹出、输入框却被遮住的状态。** 移动端不再自动聚焦输入框，遵循 DSH 的文本输入焦点策略，由用户点击唤起键盘；桌面端仍在回退后交还焦点。 @SiriLee
+- **客户端 locale 命名空间改为 `dsh-rewind`，不再占用通用名 `rewind`。** 官方曾在 `0.3.0-alpha.1` 线提供 `@deepseek-ai/dsh-client-ui-rewind`（fork 式撤回）这一可选插件，与本插件共用该命名空间；该插件在 `0.3.0-rc.1` 已不再提供，本插件仍保持独立命名空间。 @SiriLee
+- **user 行回退按钮跟随语言切换刷新。** 按钮注册声明了 locale 座位，切换语言时按钮文案即时更新。 @SiriLee
+- **side 会话不再显示回退按钮。** 与 subagent 一样，side 会话被排除在回退入口之外；命令、user 行按钮和 steering takeover 共用该判断。 @SiriLee
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.3.0-rc.1`。** `engines.dsh` 与 `@deepseek-ai/dsh-*` peers 改为 `>=0.3.0-rc.1 <0.4.0-0`，0.2.x 线宿主在加载阶段被拒绝；`tools/execute` 跟随 exec-host 重命名改为读取 `exec.host`，绑定远端执行宿主的写操作仍不会写入本机检查点。 @SiriLee
+
+---
+
+> DSH `>=0.3.0-rc.1 <0.4.0-0` supported
+
+This release summarizes the main changes since `v0.26.0`.
+
+### New Features
+
+- **v1 can target a rewind by `messageId`, and the user-message action now seats in the official slot.** `/v1/preview` and `/v1/commit` accept exactly one of `seq` or `messageId`, and an unknown id returns `target-missing`; durable user rows register the button in `conversation.chat.user-actions`, alongside Copy and other user-message actions, so multiple plugins can contribute to the same row. Steering rows keep the takeover, and unread steering keeps its DOM layer. (#112) @SiriLee
+
+### Bug Fixes
+
+- **File edits made in an experimental remote environment no longer enter this machine's checkpoints.** A `write` / `edit` / `apply_patch` call bound to a remote environment skips first-touch capture, so file rewind covers local files only and cannot restore a local file from a remote edit that merely shared its path. @SiriLee
+- **The rewind panel can no longer be clipped off-screen in Firefox or narrow windows.** Placement is calculated from the trigger and panel geometry: the open picks the above/below side, follows the trigger through scroll, resize and panel-size changes, and keeps the panel horizontally inside the window; the Firefox-specific viewport guard and the CSS anchor dependency are gone. (#114) @SiriLee
+- **Opening the panel from the official user-message slot no longer leaves the target line briefly empty.** The click reads the message's text blocks from the session chat store and seeds the line before the popover opens, falling back to the preview text when the node is unavailable. @SiriLee
+- **The composer no longer stays hidden under the keyboard after a rewind on phones.** Mobile leaves text-input focus to the user's tap, following DSH's text-input focus policy; desktop still returns focus after a rewind. @SiriLee
+- **The client locale namespace moves to `dsh-rewind`, leaving the generic `rewind` name alone.** DSH offered `@deepseek-ai/dsh-client-ui-rewind` (fork-based retract) as an optional plugin for the `0.3.0-alpha.1` line, and it shared that namespace; the plugin is no longer offered in `0.3.0-rc.1`, and this one keeps a namespace of its own. @SiriLee
+- **The user-row rewind action follows a live language switch.** The action declares the slot's locale seat, so its copy updates when the language changes. @SiriLee
+- **Side conversations no longer show the rewind action.** Like subagents, side conversations are excluded from every rewind entry; the command, user-row action, and steering takeover share the check. @SiriLee
+
+### Chores
+
+- **Align the compatibility target with DSH `0.3.0-rc.1`.** `engines.dsh` and the `@deepseek-ai/dsh-*` peers move to `>=0.3.0-rc.1 <0.4.0-0`, so 0.2.x-line hosts are refused at load; first-touch capture follows the exec-host rename to `exec.host`, so writes bound to a remote execution host stay out of local checkpoints. @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.26.0...v0.28.0
 
 ## [0.28.0-alpha.1] - 2026-12-12
 
