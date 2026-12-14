@@ -478,8 +478,7 @@ export function openPopover(opts: PopoverOptions): void {
       closePopover()
       durableOpts.onRewind('conversation')
     })
-    // The both entry always carries the probe state as its hint; it is never
-    // removed, so settling cannot change the panel's shape.
+    // The both entry carries the probe state and is never removed.
     const both = modeOption(t('popover.both'), '', renderImpact)
     both.hint.classList.add(CLASS.popoverOptionStatus)
     modes = { target, both }
@@ -517,13 +516,11 @@ export function openPopover(opts: PopoverOptions): void {
   recheck = shell.recheck
   popoverEl = root
   disposeOutside = shell.dispose
-  // renderModes ran before the panel was in the document, so its focus call was
-  // a no-op; start the keyboard on the first action now that it can hold focus.
+  // renderModes ran detached, so focus the first action now that it can hold it.
   focusFirst(root)
 
-  // Resolve "both" availability up front. EVERY settled probe resolves the
-  // modes step (never stuck on "checking…"), but only through paintModes: text
-  // and the disabled flag change, the DOM does not.
+  // Resolve "both" availability up front: every settled probe lands in
+  // paintModes, so the DOM never changes and the row never stays on "checking…".
   void (async () => {
     const outcome = await durableOpts.previewCall(session.sessionId, target)
     impactOutcome = outcome
@@ -532,8 +529,7 @@ export function openPopover(opts: PopoverOptions): void {
       if (targetText === '') targetText = outcome.value.withdraw.text
       const files = outcome.value.files
       if (!files.available) {
-        // Per-target reason ("no snapshot for this message"), never the current
-        // snapshot setting.
+        // Per-target ("no snapshot for this message"), never the current setting.
         bothEntry = { hint: t(availabilityKey(files.reason)), enabled: false }
       } else {
         const changed = files.changes.length > 0

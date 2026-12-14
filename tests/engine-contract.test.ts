@@ -401,8 +401,7 @@ describe('v1 preview', () => {
   })
 
   it('reports no-checkpoint even while recording is off', async () => {
-    // The switch governs future captures only: it must not relabel an existing
-    // target's missing checkpoint.
+    // The switch governs future captures only; it must not relabel the target.
     const h = await harness({ checkpointingEnabled: false })
     const session = h.session('preview-disabled')
     const first = h.appendUser(session)
