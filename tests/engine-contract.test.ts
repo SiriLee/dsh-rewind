@@ -400,12 +400,14 @@ describe('v1 preview', () => {
     expect(valueOf(result)['files']).toEqual({ available: false, reason: 'no-checkpoint' })
   })
 
-  it('reports checkpointing-disabled when no checkpoint exists and recording is off', async () => {
+  it('reports no-checkpoint even while recording is off', async () => {
+    // The switch governs future captures only: it must not relabel an existing
+    // target's missing checkpoint.
     const h = await harness({ checkpointingEnabled: false })
     const session = h.session('preview-disabled')
     const first = h.appendUser(session)
     const { result } = await h.preview(session, first.seq)
-    expect(valueOf(result)['files']).toEqual({ available: false, reason: 'checkpointing-disabled' })
+    expect(valueOf(result)['files']).toEqual({ available: false, reason: 'no-checkpoint' })
   })
 
   it('keeps an existing checkpoint usable while recording is off', async () => {

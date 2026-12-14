@@ -80,8 +80,7 @@ you are acting on, or the durable `messageId` from the official user-action slot
 
 1. `preview` and render `withdraw.text` plus `files.changes`.
 2. When `files.available === false`, disable the file option and show copy for
-   `files.reason` (`no-checkpoint`, `checkpointing-disabled`,
-   `store-unsupported`).
+   `files.reason` (`no-checkpoint`, `store-unsupported`).
 3. On confirm, `commit` with `conversation` or `both`.
 4. On success, write `withdraw.text` into the composer if it is empty. Skip the
    write when the user already has a draft; append `withdraw.attachments` the
@@ -281,13 +280,13 @@ returns the field to your value, not to the engine default, so label it "restore
 this plugin's default", not "factory reset". The probe does both — two switches
 off in its row, a restore-default next to each.
 
-Three details to get right. Turning `fileCheckpointingEnabled` off makes
-`preview.files.reason` `checkpointing-disabled`, which you should explain
-rather than report as a failure. `uiOwner` is the user's escape hatch, not a
-caller switch: the full action takeover is `data-dsh-rewind-claim`, the button
-and command takeovers are `ctx.dshRewind.buttons` and
-`ctx.dshRewind.commands`. And when `health` is absent the form is
-`unavailable`; hide the controls.
+Three details to get right. `fileCheckpointingEnabled` is live policy: turning
+it off only stops future captures, so a target without a checkpoint always
+reports `no-checkpoint` whether or not the switch is on now. `uiOwner` is the
+user's escape hatch, not a caller switch: the full action takeover is
+`data-dsh-rewind-claim`, the button and command takeovers are
+`ctx.dshRewind.buttons` and `ctx.dshRewind.commands`. And when `health` is
+absent the form is `unavailable`; hide the controls.
 
 ## Testing your integration
 

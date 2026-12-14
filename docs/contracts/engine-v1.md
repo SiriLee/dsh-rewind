@@ -90,8 +90,7 @@ POST /api/dsh-rewind/v1/preview
 
 | Reason | Meaning |
 | --- | --- |
-| `no-checkpoint` | The target has no recorded checkpoint. |
-| `checkpointing-disabled` | The target has no checkpoint and file checkpointing was off. |
+| `no-checkpoint` | The target has no recorded checkpoint. The current `fileCheckpointingEnabled` value is irrelevant: a missing checkpoint is a per-target fact, and the setting only governs future captures. |
 | `store-unsupported` | The checkpoint store uses a newer format than this plugin understands. |
 
 An existing checkpoint stays usable even when checkpointing is off; the native

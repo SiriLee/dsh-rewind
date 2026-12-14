@@ -25,7 +25,7 @@ export type ContractErrorCode =
   | 'internal'
 
 /** Why the file effect cannot run for a target. */
-export type AvailabilityReason = 'no-checkpoint' | 'checkpointing-disabled' | 'store-unsupported'
+export type AvailabilityReason = 'no-checkpoint' | 'store-unsupported'
 
 /** Contract vocabulary for a path the file effect leaves alone. */
 export type ContractSkipReason = 'oversized' | 'parent-changed' | 'unsafe' | 'missing'
@@ -125,7 +125,7 @@ function isAbort(error: unknown): boolean {
 }
 
 function isAvailability(value: unknown): value is AvailabilityReason {
-  return value === 'no-checkpoint' || value === 'checkpointing-disabled' || value === 'store-unsupported'
+  return value === 'no-checkpoint' || value === 'store-unsupported'
 }
 
 function isSkipReason(value: unknown): value is ContractSkipReason {

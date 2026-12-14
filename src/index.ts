@@ -675,11 +675,9 @@ export function apply(ctx: Context, config?: Config): void {
     dshHome,
     maxFileBytes: config?.maxFileBytes,
   })
-  // Host-internal engine: one commit per session, shared by the public
-  // contract; the live checkpoint policy is read per operation.
+  // Host-internal engine: one commit per session, shared by the public contract.
   const engine = new RewindEngine({
     store,
-    checkpointingEnabled: () => isFileCheckpointingEnabled(config),
     log: message => ctx.logger.warn(message),
   })
   // The fs service, captured from the dynamic `ctx.inject(['fs'])` scope and

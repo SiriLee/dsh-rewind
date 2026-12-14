@@ -34,7 +34,7 @@ export const CONTRACT_VERSION = 1
 export type RewindMode = 'conversation' | 'files' | 'both'
 
 /** Why the file effect cannot run for the target. */
-export type AvailabilityReason = 'no-checkpoint' | 'checkpointing-disabled' | 'store-unsupported'
+export type AvailabilityReason = 'no-checkpoint' | 'store-unsupported'
 
 /** Contract vocabulary for a path the file effect leaves alone. */
 export type ContractSkipReason = 'oversized' | 'parent-changed' | 'unsafe' | 'missing'
@@ -115,8 +115,6 @@ export type EngineResult<T> = { readonly ok: true; readonly value: T } | EngineF
 /** Everything one mounted engine needs from the host. */
 export interface RewindEngineDeps {
   readonly store: SnapshotStore
-  /** Live `fileCheckpointingEnabled`; read per operation, never cached. */
-  checkpointingEnabled(): boolean
   /** Store warnings and diagnostics; defaults to silently dropping them. */
   log?(message: string): void
 }
@@ -406,7 +404,9 @@ export class RewindEngine {
     await ensureStoreSession(this.deps.store, session, this.log)
     try {
       const preview = await this.deps.store.preview(session.id, messageId)
-      if (preview.noCheckpoint) return { available: false, reason: this.noCheckpointReason() }
+      // A missing checkpoint is a per-target fact: never derive the reason from
+      // the live recording setting, which says nothing about when it ran.
+      if (preview.noCheckpoint) return { available: false, reason: 'no-checkpoint' }
       return {
         available: true,
         changes: preview.files,
@@ -435,7 +435,7 @@ export class RewindEngine {
       }
       throw error
     }
-    if (outcome.noCheckpoint) return { applied: false, reason: this.noCheckpointReason() }
+    if (outcome.noCheckpoint) return { applied: false, reason: 'no-checkpoint' }
     return {
       applied: true,
       restored: outcome.restored,
@@ -443,11 +443,6 @@ export class RewindEngine {
       skipped: outcome.skipped.map(contractSkip),
       failed: outcome.failed,
     }
-  }
-
-  /** Explain a missing target checkpoint using the live recording policy. */
-  private noCheckpointReason(): AvailabilityReason {
-    return this.deps.checkpointingEnabled() ? 'no-checkpoint' : 'checkpointing-disabled'
   }
 
   private log = (message: string): void => {

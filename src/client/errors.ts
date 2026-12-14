@@ -21,7 +21,7 @@ export function contractErrorKey(code: string): RewindKey {
 /** The dictionary key for one file-effect availability reason. */
 export function availabilityKey(reason: string): RewindKey {
   switch (reason) {
-    case 'checkpointing-disabled': return 'files.unavailable.checkpointing-disabled'
+    case 'no-checkpoint': return 'files.unavailable.no-checkpoint'
     case 'store-unsupported': return 'files.unavailable.store-unsupported'
     default: return 'files.unavailable'
   }

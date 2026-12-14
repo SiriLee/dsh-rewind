@@ -180,7 +180,7 @@ describe('openPopover (the impact step reports checkpointing-off)', () => {
       },
     }))
     await settle()
-    expect(bothEntry()).toMatchObject({ present: true, disabled: true, hint: 'files.unavailable' })
+    expect(bothEntry()).toMatchObject({ present: true, disabled: true, hint: 'files.unavailable.no-checkpoint' })
   })
 })
 
