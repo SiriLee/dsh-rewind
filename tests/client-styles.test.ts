@@ -78,6 +78,34 @@ describe('popover keyboard focus', () => {
       outline: 'none',
     })
   })
+
+  it('does not paint the hover fill on a disabled row', () => {
+    expect(allRules().get('.dsh-rewind-popover-option:hover:not(:disabled)')).toEqual({
+      background: 'var(--dsw-alias-interactive-bg-hover)',
+    })
+  })
+})
+
+describe('the modes-step status hint', () => {
+  // The "both" row's hint doubles as the probe's status line: it swaps from
+  // "checking…" to the outcome while the panel is open. It must stay on ONE
+  // line, otherwise the settle grows the panel and reads as a flicker.
+  it('keeps exactly one line in every locale', () => {
+    expect(allRules().get('.dsh-rewind-popover-option-status')).toEqual({
+      'white-space': 'nowrap',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+    })
+  })
+
+  it('mutes the disabled label but not the hint that carries the reason', () => {
+    const rules = allRules()
+    // Dimming the whole row to 0.4 put the reason at about 2:1 contrast.
+    expect(rules.get('.dsh-rewind-popover-option:disabled')).toEqual({ cursor: 'default' })
+    expect(rules.get('.dsh-rewind-popover-option:disabled .dsh-rewind-popover-option-label')).toEqual({
+      color: 'var(--dsw-alias-label-tertiary)',
+    })
+  })
 })
 
 describe('floating surfaces pair the menu fill with the shared filter', () => {

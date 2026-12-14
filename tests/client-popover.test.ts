@@ -66,6 +66,21 @@ function optionHints(): (string | null | undefined)[] {
   return [...document.querySelectorAll(`.${CLASS.popoverOptionHint}`)].map(node => node.textContent)
 }
 
+/** The "both" row's hint and disabled flag, plus whether the row is present. */
+function bothEntry(): { hint: string | null | undefined; disabled: boolean | undefined; present: boolean } {
+  const button = [...document.querySelectorAll<HTMLButtonElement>(`.${CLASS.popoverOption}`)][1]
+  return {
+    hint: button?.querySelector(`.${CLASS.popoverOptionHint}`)?.textContent,
+    disabled: button?.disabled,
+    present: button !== undefined,
+  }
+}
+
+/** The one status hint the both row carries (its text is the probe's outcome). */
+function statusHint(): HTMLElement | null {
+  return document.querySelector(`.${CLASS.popoverOptionStatus}`)
+}
+
 afterEach(() => {
   closePopover()
   document.body.innerHTML = ''
@@ -73,26 +88,27 @@ afterEach(() => {
 })
 
 describe('openPopover (a failed impact probe settles the modes step)', () => {
-  it('shows the host reason when the preview request fails', async () => {
+  it('keeps the both entry, disabled, with the host reason as its hint', async () => {
     open(async () => ({ kind: 'error', code: 'target-missing', message: 'owned by subagent routing' }))
     await settle()
-    expect(document.querySelector(`.${CLASS.popoverImpact}`)?.textContent)
-      .toContain('popover.impact.failed:error.internal')
-    // The step resolved: the code-restore entry is hidden, not left "checking…".
-    expect(optionHints()).not.toContain('popover.checking')
+    const both = bothEntry()
+    expect(both.present).toBe(true)
+    expect(both.disabled).toBe(true)
+    expect(both.hint).toBe('error.internal')
+    // The modes step is text-only: no impact note box is swapped in.
+    expect(document.querySelector(`.${CLASS.popoverImpact}`)).toBeNull()
   })
 
   it('keeps the pending entry disabled while the probe is still in flight', () => {
     open(() => new Promise(() => {}))
     expect(optionHints()).toContain('popover.checking')
+    expect(bothEntry().disabled).toBe(true)
   })
 
   it('settles with the unavailable default when no preview call is registered', async () => {
     open()
     await settle()
-    expect(document.querySelector(`.${CLASS.popoverImpact}`)?.textContent)
-      .toContain('popover.impact.failed:error.internal')
-    expect(optionHints()).not.toContain('popover.checking')
+    expect(bothEntry()).toMatchObject({ present: true, disabled: true, hint: 'error.internal' })
   })
 
   it('reports an unexpected probe fault and still settles the modes step', async () => {
@@ -102,9 +118,24 @@ describe('openPopover (a failed impact probe settles the modes step)', () => {
     const ours = error.mock.calls.filter(call => call[0] === '[dsh-rewind:preview]')
     expect(ours).toHaveLength(1)
     expect((ours[0]?.[2] as Error).message).toBe('probe boom')
-    expect(document.querySelector(`.${CLASS.popoverImpact}`)?.textContent)
-      .toContain('unexpected error')
-    expect(optionHints()).not.toContain('popover.checking')
+    expect(bothEntry()).toMatchObject({ present: true, disabled: true, hint: 'error.internal' })
+  })
+
+  it('settles in place: the row and its hint are the same nodes before and after', async () => {
+    let settleProbe!: (outcome: PreviewOutcome) => void
+    open(() => new Promise(resolve => { settleProbe = resolve }))
+    const before = statusHint()
+    const beforeButton = document.querySelectorAll<HTMLButtonElement>(`.${CLASS.popoverOption}`)[1]
+    expect(before?.textContent).toBe('popover.checking')
+
+    settleProbe({ kind: 'success', value: previewValue([]) })
+    await settle()
+
+    // Same nodes, new text: the settle mutates, never replaces, so the panel
+    // cannot resize or repaint as a whole (the flicker this guards against).
+    expect(statusHint()).toBe(before)
+    expect(document.querySelectorAll<HTMLButtonElement>(`.${CLASS.popoverOption}`)[1]).toBe(beforeButton)
+    expect(bothEntry()).toMatchObject({ present: true, disabled: true, hint: 'popover.noChanges' })
   })
 })
 
@@ -139,7 +170,7 @@ describe('openPopover (the impact step reports checkpointing-off)', () => {
     expect(document.querySelector(`.${CLASS.popoverNote}`)).toBeNull()
   })
 
-  it('hides the both entry and explains an unavailable file effect', async () => {
+  it('keeps the both entry disabled with the availability reason as its hint', async () => {
     open(async () => ({
       kind: 'success',
       value: {
@@ -149,9 +180,7 @@ describe('openPopover (the impact step reports checkpointing-off)', () => {
       },
     }))
     await settle()
-    expect(document.querySelector(`.${CLASS.popoverImpact}`)?.textContent)
-      .toContain('popover.impact.failed:files.unavailable')
-    expect(optionHints()).not.toContain('popover.checking')
+    expect(bothEntry()).toMatchObject({ present: true, disabled: true, hint: 'files.unavailable' })
   })
 })
 

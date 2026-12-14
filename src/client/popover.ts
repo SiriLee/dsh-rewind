@@ -4,6 +4,10 @@
  * popover offers the two modes. Choosing "both" fetches the impact list over
  * the v1 contract preview route and shows it before confirming.
  *
+ * The modes step keeps ONE shape while the background probe resolves: the
+ * "conversation and files" entry stays mounted and only its hint and disabled
+ * flag change, so the panel never resizes (the old note-box swap flashed).
+ *
  * Keyboard: ↑/↓ move focus across the step's ACTION buttons only (the two
  * modes, or the confirm button on the impact step), Enter activates the
  * focused button (native), Esc is the keyboard twin of the ghost back button
@@ -119,7 +123,13 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node
 }
 
-function modeOption(label: string, hint: string, onClick: () => void): HTMLButtonElement {
+/** One mode entry, with its hint exposed so the modes step can update in place. */
+interface ModeOption {
+  readonly button: HTMLButtonElement
+  readonly hint: HTMLElement
+}
+
+function modeOption(label: string, hint: string, onClick: () => void): ModeOption {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = CLASS.popoverOption
@@ -127,7 +137,7 @@ function modeOption(label: string, hint: string, onClick: () => void): HTMLButto
   const hintEl = el('span', CLASS.popoverOptionHint, hint)
   button.append(labelEl, hintEl)
   button.addEventListener('click', onClick)
-  return button
+  return { button, hint: hintEl }
 }
 
 /**
@@ -207,7 +217,7 @@ function renderImpactStep(root: HTMLElement, opts: DurablePopoverOptions, back: 
   void (async () => {
     const outcome = cached ?? await opts.previewCall(session.sessionId, target)
     if (outcome === null) {
-      impact.textContent = t('popover.impact.failed', { message: 'preview request timed out' })
+      impact.textContent = t('popover.impact.failed', { message: t('popover.check.timeout') })
       return
     }
     if (outcome.kind === 'error') {
@@ -248,7 +258,7 @@ function renderImpactStep(root: HTMLElement, opts: DurablePopoverOptions, back: 
     // The step still has to settle, but an unexpected fault is the only trace a
     // report can carry — never swallow it.
     rewindLog.error('preview', `impact step failed for ${target}`, error)
-    impact.textContent = t('popover.impact.failed', { message: 'unexpected error' })
+    impact.textContent = t('popover.impact.failed', { message: t('error.internal') })
   }).finally(() => { recheck() })
 }
 
@@ -439,13 +449,8 @@ export function openPopover(opts: PopoverOptions): void {
   root.setAttribute('role', 'dialog')
   root.setAttribute('aria-label', t('popover.title'))
 
-  /** Availability of the "rewind conversation and files" mode, resolved from a preview. */
-  type BothState =
-    | { state: 'loading' }
-    | { state: 'hasChanges' }
-    | { state: 'noChanges' }
-    | { state: 'error'; message: string }
-  let bothState: BothState = { state: 'loading' }
+  /** The both entry's hint and enablement; the background probe settles it. */
+  let bothEntry: { hint: string; enabled: boolean } = { hint: t('popover.checking'), enabled: false }
   /** Impact outcome fetched at open; reused by the both-step. */
   let impactOutcome: PreviewOutcome = null
 
@@ -455,38 +460,36 @@ export function openPopover(opts: PopoverOptions): void {
   let targetText = preview
   /** Close if the anchor left the document; assigned once the shell mounts. */
   let recheck = (): void => {}
+  /** The mounted modes rows a settle rewrites in place (stale once on the impact step). */
+  let modes: { readonly target: HTMLElement; readonly both: ModeOption } | null = null
+
+  /** Write the current target text and probe state into the mounted modes rows. */
+  const paintModes = (): void => {
+    if (modes === null) return
+    modes.target.textContent = targetText.length > 0 ? targetText : t('popover.noText')
+    modes.both.hint.textContent = bothEntry.hint
+    modes.both.button.disabled = !bothEntry.enabled
+  }
 
   const renderModes = (): void => {
     step = 'modes'
-    const previewText = targetText.length > 0 ? targetText : t('popover.noText')
-    const children: HTMLElement[] = [
+    const target = el('div', CLASS.popoverTarget)
+    const chat = modeOption(t('popover.chat'), t('popover.chat.hint'), () => {
+      closePopover()
+      durableOpts.onRewind('conversation')
+    })
+    // The both entry always carries the probe state as its hint; it is never
+    // removed, so settling cannot change the panel's shape.
+    const both = modeOption(t('popover.both'), '', renderImpact)
+    both.hint.classList.add(CLASS.popoverOptionStatus)
+    modes = { target, both }
+    paintModes()
+    root.replaceChildren(
       el('div', CLASS.popoverTitle, t('popover.title')),
-      el('div', CLASS.popoverTarget, previewText),
-      modeOption(t('popover.chat'), t('popover.chat.hint'), () => {
-        closePopover()
-        durableOpts.onRewind('conversation')
-      }),
-    ]
-    if (bothState.state === 'noChanges') {
-      // Claude Code shows the code-restore options only when the checkpoint has
-      // tracked file changes; a muted note keeps the layout stable.
-      children.push(el('div', CLASS.popoverImpact, t('popover.noChanges')))
-    } else if (bothState.state === 'error') {
-      // The preview failed (e.g. the target was shadowed by compaction): show
-      // the host's reason instead of hanging on "checking…" forever, and keep
-      // the both-mode entry hidden — it can never succeed for an unreachable
-      // target.
-      children.push(el('div', CLASS.popoverImpact, t('popover.impact.failed', { message: bothState.message })))
-    } else {
-      const option = modeOption(
-        t('popover.both'),
-        bothState.state === 'loading' ? t('popover.checking') : t('popover.both.hint'),
-        renderImpact,
-      )
-      if (bothState.state === 'loading') option.disabled = true
-      children.push(option)
-    }
-    root.replaceChildren(...children)
+      target,
+      chat.button,
+      both.button,
+    )
     focusFirst(root)
     recheck()
   }
@@ -514,38 +517,39 @@ export function openPopover(opts: PopoverOptions): void {
   recheck = shell.recheck
   popoverEl = root
   disposeOutside = shell.dispose
+  // renderModes ran before the panel was in the document, so its focus call was
+  // a no-op; start the keyboard on the first action now that it can hold focus.
+  focusFirst(root)
 
-  // Resolve "both" availability up front (Claude Code hides the code-restore
-  // options when no tracked file changes exist). EVERY settled probe resolves
-  // the modes step: success decides has/no changes, any failure (rejected
-  // admission, unmatched line, never-settled wait) becomes the error state that
-  // shows the reason and hides the entry — never a step stuck on "checking…".
+  // Resolve "both" availability up front. EVERY settled probe resolves the
+  // modes step (never stuck on "checking…"), but only through paintModes: text
+  // and the disabled flag change, the DOM does not.
   void (async () => {
     const outcome = await durableOpts.previewCall(session.sessionId, target)
     impactOutcome = outcome
-    if (outcome !== null && outcome.kind === 'success') {
+    if (outcome?.kind === 'success') {
       // The public button face may not know the target text; preview does.
       if (targetText === '') targetText = outcome.value.withdraw.text
       const files = outcome.value.files
       if (!files.available) {
-        bothState = { state: 'error', message: t(availabilityKey(files.reason)) }
+        // Per-target reason ("no snapshot for this message"), never the current
+        // snapshot setting.
+        bothEntry = { hint: t(availabilityKey(files.reason)), enabled: false }
       } else {
-        bothState = { state: files.changes.length > 0 ? 'hasChanges' : 'noChanges' }
+        const changed = files.changes.length > 0
+        bothEntry = { hint: t(changed ? 'popover.both.hint' : 'popover.noChanges'), enabled: changed }
       }
     } else {
-      // Surface the reason (host rejection — e.g. "no longer in the model
-      // context (shadowed by compaction)" — or a never-settled wait) instead
-      // of leaving the modes step stuck with a permanently disabled entry.
-      bothState = {
-        state: 'error',
-        message: outcome?.kind === 'error' ? t(contractErrorKey(outcome.code)) : 'preview request timed out',
+      bothEntry = {
+        hint: outcome?.kind === 'error' ? t(contractErrorKey(outcome.code)) : t('popover.check.timeout'),
+        enabled: false,
       }
     }
-    renderModes()
+    paintModes()
   })().catch((error: unknown) => {
     // An unexpected fault must settle the step AND leave a console trace.
     rewindLog.error('preview', 'mode probe failed', error)
-    bothState = { state: 'error', message: 'unexpected error' }
-    renderModes()
+    bothEntry = { hint: t('error.internal'), enabled: false }
+    paintModes()
   })
 }

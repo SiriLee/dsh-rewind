@@ -16,6 +16,7 @@ export const CLASS = {
   popoverOption: 'dsh-rewind-popover-option',
   popoverOptionLabel: 'dsh-rewind-popover-option-label',
   popoverOptionHint: 'dsh-rewind-popover-option-hint',
+  popoverOptionStatus: 'dsh-rewind-popover-option-status',
   popoverImpact: 'dsh-rewind-popover-impact',
   popoverNote: 'dsh-rewind-popover-note',
   popoverActions: 'dsh-rewind-popover-actions',
@@ -115,7 +116,7 @@ export const STYLE = `
   text-align: left;
   cursor: pointer;
 }
-.dsh-rewind-popover-option:hover {
+.dsh-rewind-popover-option:hover:not(:disabled) {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 /* Arrow navigation moves real focus, so the focused row carries the pointer's
@@ -127,8 +128,11 @@ export const STYLE = `
   outline: none;
 }
 .dsh-rewind-popover-option:disabled {
-  opacity: 0.4;
   cursor: default;
+}
+/* Mute the disabled label, not the hint that carries the probe's reason. */
+.dsh-rewind-popover-option:disabled .dsh-rewind-popover-option-label {
+  color: var(--dsw-alias-label-tertiary);
 }
 .dsh-rewind-popover-option-label {
   font-weight: 500;
@@ -137,6 +141,13 @@ export const STYLE = `
   font-size: 12px;
   line-height: 16px;
   color: var(--dsw-alias-label-tertiary);
+}
+/* The both row's hint is the probe's status line: keep it on one line so the
+   settle cannot resize the panel. */
+.dsh-rewind-popover-option-status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dsh-rewind-popover-impact {
   margin: 4px 0 10px;
