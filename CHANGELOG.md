@@ -10,7 +10,35 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.0...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.1...vNEXT
+
+## [0.28.1] - 2026-12-17
+
+> 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
+
+### 问题修复
+
+- **回退面板在后台探测返回后不再闪烁。** 此前“回退对话和文件”一项会在探测结果到达时被替换成提示框，整个步骤重建、面板高度跟着变化；现在这一项在任何状态下都保持挂载，只更新提示文案与禁用状态，状态提示固定为单行。 @SiriLee
+- **没有检查点的目标不再按当前开关显示不同原因。** 此前 `fileCheckpointingEnabled` 为关时，缺少快照会显示“检查点已关闭”；该开关只影响之后的采集，现在原因固定为“此消息没有快照”。 @SiriLee
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.3.0-rc.3`。** 审计目标与 `@deepseek-ai/*` 开发依赖升到 rc.3（途中经过 rc.2）；两个版本都未改动本插件依赖的接口，`engines.dsh` 与 peers 范围保持 `>=0.3.0-rc.1 <0.4.0-0` 不变。 @SiriLee
+
+---
+
+> DSH `>=0.3.0-rc.1 <0.4.0-0` supported
+
+### Bug Fixes
+
+- **The rewind panel no longer flickers when the background probe answers.** The "rewind conversation and files" entry used to be replaced by a note box once the probe answered, rebuilding the whole step and changing the panel height; the entry now stays mounted in every state, with only its hint and disabled flag updated, and the status hint is pinned to one line. @SiriLee
+- **A target without a checkpoint no longer shows a different reason depending on the current switch.** When `fileCheckpointingEnabled` was off, a missing snapshot reported "checkpointing is off"; the switch only governs future captures, so the reason is now always "no snapshot for this message". @SiriLee
+
+### Chores
+
+- **Align the compatibility target with DSH `0.3.0-rc.3`.** The audit target and the `@deepseek-ai/*` devDependencies move to rc.3 (passing through rc.2); neither release changes an interface this plugin uses, and the `engines.dsh` and peer ranges stay `>=0.3.0-rc.1 <0.4.0-0`. @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.0...v0.28.1
 
 ## [0.28.0] - 2026-12-12
 
