@@ -19,16 +19,14 @@
   listing.
 - `src/store/index.ts` — host-facing facade of the checkpoint store; host code
   imports the store only through this module.
-- `src/store/store.ts` — checkpoint store: dense manifests at message boundaries,
-  first-touch capture, per-file restore, retention/GC, stale-session sweep.
-- `src/store/format.ts` — durable format: naming, meta/checkpoint codecs,
-  structural validation.
-- `src/store/fs.ts` — filesystem primitives: atomic JSON, streaming byte
-  compares, location pin, unsafe-target rejection.
+- `src/store/contract.ts`, `src/store/rust.ts` — public store types/errors and
+  the JS shell that loads the Rust Node-API core.
+- `native/store/` — Rust checkpoint store core: durable format, filesystem
+  primitives, lifecycle/GC/sweep.
 - `src/snapshot-cleanup.ts` — cleanup policy and auto-sweep.
 - `src/client/` — client plugin: `/rewind` and `/undo` commands, ↶ button, mode
   popover, hidden-span computation.
-- `scripts/` — build, badge, host verification, session codec.
+- `scripts/` — build, host verification, session codec.
 - `tests/` — vitest suites (rewind / checkpoint / client / lifecycle).
 - `docs/` — `compat/`, `release/`, plus the design, format and interface docs.
 - Full source layout: `docs/architecture.md`; DSH interfaces:

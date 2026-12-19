@@ -8,13 +8,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   quality:
+    name: Quality (Node ${{ matrix.node }})
     strategy:
       matrix:
         node: [24, 26]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -23,32 +28,58 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
 
+      - name: Verify CI platform matrix
+        run: node scripts/verify-ci-platforms.mjs
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/store
+
       - run: npm ci --no-audit --no-fund
       - run: npm run check
 
-      - name: Update tests badge
-        # always() keeps the badge in sync even when tests fail (the color
-        # still reflects the result). The repository/ref gates keep the step in
-        # the canonical repo's main branch only: forks lack the GIST_TOKEN
-        # secret, and the node matrix would otherwise write the badge twice.
-        if: ${{ always() && github.repository == 'SiriLee/dsh-rewind' && github.ref == 'refs/heads/main' && matrix.node == '24' }}
-        env:
-          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
-          GIST_ID: db3b9260351c2b26eb3d201c2ed29df1
-        run: |
-          npx vitest run --reporter=json --outputFile=.tmp/vitest-results.json || true
-          node scripts/update-badge.mjs .tmp/vitest-results.json
-
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 20
+  platform:
+    name: Platform (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      TARGET: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in sync with platforms.json; linux-x64 is covered by quality.
+        include:
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: macos-arm64
+            runner: macos-latest
+          - target: macos-x64
+            runner: macos-15-intel
+          - target: win-x64
+            runner: windows-latest
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: '24'
           cache: npm
 
+      - name: Verify CI platform matrix
+        run: node scripts/verify-ci-platforms.mjs
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/store
+
       - run: npm ci --no-audit --no-fund
-      - run: npm run check
+      - run: npm run build:native
+      - run: npm run build
+      - run: npm test
+      - run: npm run verify:host

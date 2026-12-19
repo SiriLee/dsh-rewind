@@ -376,3 +376,25 @@ describe('fail-closed metadata', () => {
     await expect(stat(legacy)).resolves.toBeDefined()
   })
 })
+
+describe('unavailable native platform', () => {
+  it('degrades to an empty store instead of throwing', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { ...platform, value: 'aix' })
+    try {
+      const unavailable = new SnapshotStore(storeRoot)
+      expect(unavailable.available).toBe(false)
+      expect(unavailable.unavailableReason).toMatch(/not available/)
+      expect(unavailable.isLoaded(sessionId)).toBe(false)
+      await expect(unavailable.loadSession(view(['m1']))).resolves.toEqual({ warnings: [] })
+      await expect(unavailable.createCheckpoints(sessionId, 4, ['m1'])).resolves.toEqual({ warnings: [] })
+      await expect(unavailable.captureFirstTouch(sessionId, join(ws, 'any.txt'))).resolves.toEqual({ recorded: false, warnings: [] })
+      await expect(unavailable.preview(sessionId, 'm1')).resolves.toEqual({ files: [], skipped: [], noCheckpoint: true })
+      await expect(unavailable.restoreAfter(sessionId, 'm1')).resolves.toMatchObject({ restored: [], deleted: [], skipped: [], failed: [], noCheckpoint: true })
+      await expect(unavailable.exists(join(ws, 'any.txt'))).resolves.toBe(false)
+      await expect(unavailable.readStoreVersion(sessionId)).resolves.toBeNull()
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+    }
+  })
+})

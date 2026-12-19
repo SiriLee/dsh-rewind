@@ -18,7 +18,7 @@
  * a denied call records nothing. Versions live as shared raw byte files; a
  * rewind reconciles the target manifest against the live disk and applies
  * per-file atomic replaces/deletes. The store keeps the newest 100 manifests
- * per session and survives a host restart. See `src/store/store.ts`.
+ * per session and survives a host restart. See `src/store/index.ts`.
  *
  * @module dsh-rewind
  */
@@ -679,6 +679,9 @@ export function apply(ctx: Context, config?: Config): void {
 
   const storeRoot = config?.snapshotDir ?? join(resolveDshHome(config?.dshHome), SNAPSHOT_DIR_NAME)
   const store = new SnapshotStore(storeRoot, { maxFileBytes: config?.maxFileBytes })
+  if (!store.available) {
+    ctx.logger.warn(`[dsh-rewind] native checkpoint store unavailable; file checkpoints and restore are disabled (${store.unavailableReason})`)
+  }
   // Host-internal engine: one commit per session, shared by the public contract.
   const engine = new RewindEngine({
     store,

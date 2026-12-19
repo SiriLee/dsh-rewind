@@ -7,12 +7,16 @@ the store only through `src/store/index.ts`, and everything crossing the facade
 is plain data — no callbacks, no DSH types — so the facade is the substitution
 point for another implementation.
 
-`tests/store-boundary.test.ts` enforces the import boundary.
+`tests/store-boundary.test.ts` enforces the boundary for both the facade and
+the native crate.
 
 ## Surface
 
 `new SnapshotStore(root, { maxFileBytes? })` — `root` is an absolute store
-directory chosen by the host.
+directory chosen by the host. Construction never throws when the native addon
+cannot load on this platform: `available` is `false` (with the reason in
+`unavailableReason`) and every operation degrades to an empty store — writes
+and cleanup are no-ops, and previews/restores report `noCheckpoint: true`.
 
 | Method | Request | Result |
 | --- | --- | --- |
@@ -25,7 +29,8 @@ directory chosen by the host.
 | `pruneStale` | `{ keepActiveId?, maxAgeDays, dryRun? }` | `PruneStaleReport` |
 | `readStoreVersion` | `sessionId` | store version or `null` |
 
-Inspection helpers: `isLoaded(sessionId)`, `exists(path)`.
+Inspection helpers: `isLoaded(sessionId)`, `exists(path)`, and the `available`
+capability flag.
 `session.version` is the host's session format, an opaque number to the store.
 `maxFileBytes` is the per-file cap (`0` disables it); retention stays at 100
 manifests per session.
@@ -62,8 +67,8 @@ manifests per session.
 - **Errors** — a newer store throws `UnknownStoreVersionError` with
   `code: 'store-version-unsupported'`, `version` and `source`; the host tests it
   with `isUnknownStoreVersionError` (by code/version/source shape, not class
-  identity). Other
-  failures are plain `Error`; per-file restore failures carry the raw message.
+  identity). Other failures are plain `Error` (only `message` is stable);
+  per-file restore failures carry the raw message.
 - **Disk** — every mutation goes through the store; the on-disk format is v3 and
   is specified in [the format doc](../format.md).
 
@@ -73,4 +78,4 @@ manifests per session.
   behavior, retention, fail-closed metadata, crash states.
 - `tests/store-fixture.test.ts` with `tests/fixtures/store-v3/` — reading and
   planning a v3 fixture; the compatibility oracle for a reimplementation.
-- `tests/store-boundary.test.ts` — the host/store import boundary.
+- `tests/store-boundary.test.ts` — the host/store boundary.

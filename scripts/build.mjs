@@ -22,11 +22,10 @@
 import { build } from 'esbuild'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { ROOT, currentTarget } from './platforms.mjs'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
 
 /** Recursively list the client half's source files (the bundle's real inputs). */
@@ -112,6 +111,32 @@ const bundle = [
 ].join('\n')
 await writeFile(join(ROOT, 'lib', 'client.js'), bundle)
 
+// ---- native checkpoint store: stage prebuilt addons into lib ----
+const prebuildsDir = join(ROOT, 'native', 'prebuilds')
+const nativeTargets = await readdir(prebuildsDir, { withFileTypes: true }).catch(() => [])
+let nativeCount = 0
+const copiedTargets = new Set()
+for (const entry of nativeTargets) {
+  if (!entry.isDirectory()) continue
+  const source = join(prebuildsDir, entry.name, 'store.node')
+  const destinationDir = join(ROOT, 'lib', 'native', entry.name)
+  try {
+    await mkdir(destinationDir, { recursive: true })
+    await copyFile(source, join(destinationDir, 'store.node'))
+    nativeCount++
+    copiedTargets.add(entry.name)
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error
+  }
+}
+if (nativeCount === 0) {
+  throw new Error('native checkpoint store addon missing: run npm run build:native first')
+}
+const target = currentTarget()
+if (!copiedTargets.has(target)) {
+  throw new Error(`native checkpoint store addon missing for current target ${target}: run npm run build:native first`)
+}
+
 // ---- smoke checks ----
 const host = await readFile(join(ROOT, 'lib', 'index.js'), 'utf8')
 const exportBlock = host.slice(host.lastIndexOf('export {'))
@@ -142,4 +167,4 @@ if (!bundle.includes('loaded v') || !bundle.includes('(build ')) {
 for (const dts of ['lib/types/index.d.ts', 'lib/types/client/index.d.ts']) {
   await readFile(join(ROOT, dts), 'utf8')
 }
-console.log('build ok: lib/index.js (host), lib/client.js (client), lib/types/ (declarations)')
+console.log(`build ok: lib/index.js (host), lib/client.js (client), lib/types/ (declarations), lib/native/ (${nativeCount} target(s))`)

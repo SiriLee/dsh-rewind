@@ -134,6 +134,23 @@ describe('package layout', () => {
     await exists(join(root, pkg.dsh!.bundle!.patch!))
   })
 
+  it.skipIf(!hasPrebuiltLib)('ships the native addon for the current target', async () => {
+    const targets: Record<string, string> = {
+      'linux-x64': 'linux-x64',
+      'linux-arm64': 'linux-arm64',
+      'darwin-arm64': 'macos-arm64',
+      'darwin-x64': 'macos-x64',
+      'win32-x64': 'win-x64',
+    }
+    const target = targets[`${process.platform}-${process.arch}`]
+    expect(target, `unsupported platform target: ${process.platform}-${process.arch}`).toBeDefined()
+    await exists(join(root, 'lib', 'native', target!, 'store.node'))
+    const entries = await readdir(join(root, 'lib', 'native'), { withFileTypes: true })
+    for (const entry of entries) {
+      if (entry.isDirectory()) await exists(join(root, 'lib', 'native', entry.name, 'store.node'))
+    }
+  })
+
   it('never pins machine-local devDependency paths', () => {
     for (const [name, specifier] of Object.entries(pkg.devDependencies ?? {})) {
       const local = isAbsolute(specifier)

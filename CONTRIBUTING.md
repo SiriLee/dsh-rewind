@@ -15,20 +15,22 @@ first), and the docs live under `docs/` with an index in `docs/README.md`.
 ## Prerequisites
 
 - Node.js and npm (use a Node version supported by the target DSH release).
+- Rust stable with `rustfmt` and `clippy` for the native checkpoint store.
 
 ## Setup and commands
 
 ```sh
 npm install            # devDeps from the npm registry
-npm run build          # esbuild → lib/ (host ESM + client closure + types)
-npm run check          # one-shot full gate: typecheck + build + test + verify:host + pack --dry-run
+npm run build:native   # cargo: current platform addon into native/prebuilds/
+npm run build          # esbuild host/client + declarations, stages native addons into lib/
+npm run check          # full gate: Rust format/lint + typecheck + build + test + verify:host + pack check
 npm run typecheck      # tsc --noEmit (host / client / client-test)
-npm test               # vitest: unit + compatibility suites (prebuilt-artifact checks skip until npm run build)
+npm test               # vitest: unit + compatibility suites (needs built lib/native)
 npm run verify:host    # end-to-end host verification (full check suite)
 ```
 
-`prepack` runs the build, so `npm pack` / `npm publish` always carry a fresh
-`lib/`; installs never trigger a build.
+`prepack` verifies the native target set and runs the build, so `npm pack` /
+`npm publish` require the complete target set; installs never trigger a build.
 
 ## Before you open a PR
 
@@ -36,8 +38,9 @@ npm run verify:host    # end-to-end host verification (full check suite)
 - Commit messages use conventional commits with **English** subjects
   (`feat` / `fix` / `docs` / `test` / `refactor` / `chore` / …). Code comments
   are written in English.
-- Keep `rewind.ts` pure and `src/store/` host-independent — if a change needs
-  I/O or harness types in the planning layer, that is a design smell.
+- Keep `rewind.ts` pure and the store host-independent (`src/store/` facade and
+  `native/store/` core) — if a change needs I/O or harness types in the planning
+  layer, that is a design smell.
 
 ## Documentation rules
 
@@ -60,11 +63,10 @@ npm run verify:host    # end-to-end host verification (full check suite)
 ## Testing expectations
 
 - Pure planning (`rewind.ts`, `hidden.ts`) → unit tests in `tests/`.
-- Store behavior (`src/store/store.ts`) → `tests/checkpoint-store.test.ts` and
-  `tests/checkpoint-restore.test.ts`, plus `tests/store-fixture.test.ts` (v3
-  fixture), `tests/store-boundary.test.ts` (import boundary) and
-  `tests/lifecycle-roundtrip.test.ts`; `scripts/verify-host.mjs` drives the
-  built plugin end to end (pre-step manifests, first touch, restore).
+- Store behavior (`native/store/` through the facade) →
+  `tests/checkpoint-*.test.ts`, `tests/store-fixture.test.ts`,
+  `tests/store-boundary.test.ts`, `tests/lifecycle-roundtrip.test.ts` and
+  `scripts/verify-host.mjs`.
 - Harness interaction → the compatibility suites
   (`compat-invariants` / `compat-interop` / `compat-gaps`) and
   `scripts/verify-host.mjs`.
