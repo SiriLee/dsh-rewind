@@ -8,7 +8,7 @@ import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { STORE_VERSION_UNSUPPORTED, SnapshotStore, UnknownStoreVersionError, type Checkpoint, type StoreSession } from '../src/store/index.ts'
+import { STORE_VERSION_UNSUPPORTED, SnapshotStore, UnknownStoreVersionError, isUnknownStoreVersionError, type Checkpoint, type StoreSession } from '../src/store/index.ts'
 
 let root: string
 let ws: string
@@ -355,6 +355,12 @@ describe('fail-closed metadata', () => {
     await expect(reopened.createCheckpoints(sessionId, 4, ['m2'])).rejects.toMatchObject({ code: STORE_VERSION_UNSUPPORTED })
     await expect(reopened.restoreAfter(sessionId, 'm1')).rejects.toBeInstanceOf(UnknownStoreVersionError)
     await expect(reopened.preview(sessionId, 'm1')).rejects.toBeInstanceOf(UnknownStoreVersionError)
+  })
+
+  it('recognizes the unsupported-version failure by shape, not class identity', () => {
+    expect(isUnknownStoreVersionError({ code: STORE_VERSION_UNSUPPORTED, version: 9, source: '/x/meta.json' })).toBe(true)
+    expect(isUnknownStoreVersionError({ code: STORE_VERSION_UNSUPPORTED, version: 9 })).toBe(false)
+    expect(isUnknownStoreVersionError(new Error('other'))).toBe(false)
   })
 
   it('discards new storage when meta is corrupt but leaves legacy members', async () => {

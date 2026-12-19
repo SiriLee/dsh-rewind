@@ -4,40 +4,52 @@
  * the store only through its facade.
  */
 import { readFile, readdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const srcDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src')
 const storeDir = join(srcDir, 'store')
+const facade = resolve(storeDir, 'index.ts')
 
-/** Every `from '…'` specifier in a source file. */
+/** Static, side-effect, dynamic and require specifiers in a source file. */
 function importSpecifiers(source: string): string[] {
-  return [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]!)
+  return [...source.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g)]
+    .map(match => match[1]!)
+}
+
+/** Every TS source under `dir`, recursively. */
+async function sources(dir: string): Promise<string[]> {
+  const paths = await readdir(dir, { recursive: true })
+  return paths.filter(path => /\.(ts|tsx)$/.test(path)).map(path => join(dir, path))
+}
+
+function within(dir: string, path: string): boolean {
+  return path === dir || path.startsWith(dir + sep)
 }
 
 describe('store boundary', () => {
   it('store modules import only node builtins and store-local modules', async () => {
-    const files = (await readdir(storeDir)).filter(name => name.endsWith('.ts'))
     const violations: string[] = []
-    for (const file of files) {
-      for (const specifier of importSpecifiers(await readFile(join(storeDir, file), 'utf8'))) {
-        if (specifier.startsWith('node:') || specifier.startsWith('./')) continue
-        violations.push(`${file}: ${specifier}`)
+    for (const file of await sources(storeDir)) {
+      for (const specifier of importSpecifiers(await readFile(file, 'utf8'))) {
+        if (specifier.startsWith('node:')) continue
+        const target = resolve(dirname(file), specifier)
+        if (specifier.startsWith('.') && within(storeDir, target)) continue
+        violations.push(`${file.slice(srcDir.length + 1)}: ${specifier}`)
       }
     }
     expect(violations).toEqual([])
   })
 
   it('host modules reach the store only through its facade', async () => {
-    const files = (await readdir(srcDir, { withFileTypes: true }))
-      .filter(entry => entry.isFile() && /\.(ts|tsx)$/.test(entry.name))
-      .map(entry => entry.name)
     const violations: string[] = []
-    for (const file of files) {
-      for (const specifier of importSpecifiers(await readFile(join(srcDir, file), 'utf8'))) {
-        if (specifier.startsWith('./store/') && specifier !== './store/index.ts') {
-          violations.push(`${file}: ${specifier}`)
+    for (const file of await sources(srcDir)) {
+      if (within(storeDir, resolve(file))) continue
+      for (const specifier of importSpecifiers(await readFile(file, 'utf8'))) {
+        const target = resolve(dirname(file), specifier)
+        if (specifier.startsWith('.') && within(storeDir, target) && target !== facade) {
+          violations.push(`${file.slice(srcDir.length + 1)}: ${specifier}`)
         }
       }
     }

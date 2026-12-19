@@ -51,9 +51,20 @@ export class UnknownStoreVersionError extends Error {
   }
 }
 
-/** Whether a thrown value is the store's unsupported-version failure. */
-export function isUnknownStoreVersionError(error: unknown): error is UnknownStoreVersionError {
-  return error instanceof Error && (error as { code?: unknown }).code === STORE_VERSION_UNSUPPORTED
+/** The fields the host relies on for an unsupported store version. */
+export interface UnknownStoreVersionFailure {
+  readonly code: typeof STORE_VERSION_UNSUPPORTED
+  readonly version: number
+  readonly source: string
+}
+
+/** Whether a value is the store's unsupported-version failure. */
+export function isUnknownStoreVersionError(error: unknown): error is UnknownStoreVersionFailure {
+  if (typeof error !== 'object' || error === null) return false
+  const record = error as Record<string, unknown>
+  return record.code === STORE_VERSION_UNSUPPORTED
+    && typeof record.version === 'number'
+    && typeof record.source === 'string'
 }
 
 /** `meta.json` as written by this build. */

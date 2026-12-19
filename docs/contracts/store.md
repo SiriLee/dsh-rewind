@@ -61,7 +61,8 @@ manifests per session.
   with `formatStoreWarning` (`src/store-warnings.ts`).
 - **Errors** — a newer store throws `UnknownStoreVersionError` with
   `code: 'store-version-unsupported'`, `version` and `source`; the host tests it
-  with `isUnknownStoreVersionError` (by code, not class identity). Other
+  with `isUnknownStoreVersionError` (by code/version/source shape, not class
+  identity). Other
   failures are plain `Error`; per-file restore failures carry the raw message.
 - **Disk** — every mutation goes through the store; the on-disk format is v3 and
   is specified in [the format doc](../format.md).

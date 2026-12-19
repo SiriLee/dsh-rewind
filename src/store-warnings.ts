@@ -11,7 +11,7 @@ const TEXT: Record<StoreWarningCode, (warning: StoreWarning) => string> = {
   'meta-corrupt': warning => `checkpoint metadata corrupt for ${warning.subject}; discarded new storage`,
   'store-too-new': warning => `file restore disabled for ${warning.subject}: ${warning.detail ?? ''}`,
   'store-format-unsupported': warning => `checkpoint storage for ${warning.subject} discarded: store format ${warning.detail ?? ''} is not supported`,
-  'session-format-mismatch': warning => `checkpoint storage for ${warning.subject} discarded: session format mismatch (${warning.detail ?? ''})`,
+  'session-format-mismatch': warning => `checkpoint storage for ${warning.subject} discarded: session format mismatch (current vs stored: ${warning.detail ?? ''})`,
   'checkpoint-corrupt': warning => `corrupt checkpoint ${warning.detail ?? ''} discarded for ${warning.subject}`,
   'gc-failed': warning => `checkpoint GC failed for ${warning.subject}: ${warning.detail ?? ''}`,
   'probe-failed': warning => `checkpoint probe failed for ${warning.subject}: ${warning.detail ?? ''}`,
@@ -22,5 +22,9 @@ const TEXT: Record<StoreWarningCode, (warning: StoreWarning) => string> = {
 
 /** Render one store warning as the host log line text (without the prefix). */
 export function formatStoreWarning(warning: StoreWarning): string {
-  return TEXT[warning.code](warning)
+  const render: ((warning: StoreWarning) => string) | undefined = TEXT[warning.code]
+  if (render !== undefined) return render(warning)
+  // A code this host does not know means the store is newer; never let a
+  // diagnostic line fail the checkpoint operation.
+  return `checkpoint warning ${String(warning.code)} for ${warning.subject}${warning.detail === undefined ? '' : `: ${warning.detail}`}`
 }
