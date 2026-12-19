@@ -17,11 +17,13 @@
   automatic snapshot cleanup.
 - `src/rewind.ts` — pure planning: target resolution, surface range, candidate
   listing.
-- `src/snapshot.ts` — checkpoint store: dense manifests at message boundaries,
+- `src/store/index.ts` — host-facing facade of the checkpoint store; host code
+  imports the store only through this module.
+- `src/store/store.ts` — checkpoint store: dense manifests at message boundaries,
   first-touch capture, per-file restore, retention/GC, stale-session sweep.
-- `src/snapshot-format.ts` — durable format: naming, meta/checkpoint codecs,
+- `src/store/format.ts` — durable format: naming, meta/checkpoint codecs,
   structural validation.
-- `src/snapshot-fs.ts` — filesystem primitives: atomic JSON, streaming byte
+- `src/store/fs.ts` — filesystem primitives: atomic JSON, streaming byte
   compares, location pin, unsafe-target rejection.
 - `src/snapshot-cleanup.ts` — cleanup policy and auto-sweep.
 - `src/client/` — client plugin: `/rewind` and `/undo` commands, ↶ button, mode

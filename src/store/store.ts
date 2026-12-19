@@ -14,13 +14,12 @@
  * checkpoint and on load. Old per-call snapshot layouts are never read: the
  * stale-session sweep removes their members with the entire session directory.
  *
- * @module dsh-rewind/snapshot
+ * @module dsh-rewind/store/store
  */
 
 import { constants, type Stats } from 'node:fs'
 import { chmod, copyFile, lstat, mkdir, readFile, readdir, rename, rm, stat, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
   CHECKPOINTS_DIR,
   CURRENT_STORE_VERSION,
@@ -41,7 +40,7 @@ import {
   type PruneStaleReport,
   type RestoreOutcome,
   type SkippedPath,
-} from './snapshot-format.ts'
+} from './format.ts'
 import {
   dirSizeAndLastActive,
   isEnoent,
@@ -50,7 +49,7 @@ import {
   parentStillMatches,
   sameFileBytes,
   writeJsonAtomic,
-} from './snapshot-fs.ts'
+} from './fs.ts'
 
 export {
   CURRENT_STORE_VERSION,
@@ -62,10 +61,7 @@ export {
   type PruneStaleReport,
   type RestoreOutcome,
   type SkippedPath,
-} from './snapshot-format.ts'
-
-/** Sub-directory of the harness home holding this plugin's snapshots. */
-const SNAPSHOT_DIR_NAME = 'rewind-snapshots'
+} from './format.ts'
 
 /**
  * A regular file larger than this is NOT versioned. The cap keeps one oversized
@@ -119,7 +115,6 @@ interface SessionState {
 
 /** Options for {@link SnapshotStore}. */
 export interface SnapshotStoreOptions {
-  readonly dshHome?: string
   /** Per-file cap in bytes; `<= 0` disables it. */
   readonly maxFileBytes?: number
   /** Test-only seams. */
@@ -145,10 +140,10 @@ export class SnapshotStore {
   private readonly sessions = new Map<string, SessionState>()
   private readonly legacyWarned = new Set<string>()
 
-  constructor(root?: string, opts?: SnapshotStoreOptions) {
+  constructor(root: string, opts?: SnapshotStoreOptions) {
     this.maxFileBytes = opts?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
     this.hooks = opts?.testHooks ?? {}
-    this.root = root ?? join(resolveDshHome(opts?.dshHome), SNAPSHOT_DIR_NAME)
+    this.root = root
   }
 
   /** Absolute path of one session's store directory. */

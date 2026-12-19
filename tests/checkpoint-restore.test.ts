@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, symlink, truncate, writeFile } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { SnapshotStore, UnknownStoreVersionError, type StoreSession } from '../src/snapshot.ts'
+import { SnapshotStore, UnknownStoreVersionError, type StoreSession } from '../src/store/index.ts'
 
 let root: string
 let ws: string

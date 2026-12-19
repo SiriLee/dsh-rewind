@@ -13,9 +13,9 @@
  *
  * This module is stateless: naming, JSON codecs and structural validation. The
  * byte-level guarantees (atomic writes, containment, location pins) live in
- * `snapshot-fs.ts`; the lifecycle lives in `snapshot.ts`.
+ * `fs.ts`; the lifecycle lives in `store.ts`.
  *
- * @module dsh-rewind/snapshot-format
+ * @module dsh-rewind/store/format
  */
 
 import { createHash } from 'node:crypto'

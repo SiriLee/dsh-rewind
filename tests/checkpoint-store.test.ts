@@ -7,8 +7,8 @@ import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { checkpointFileName, parseCheckpoint, type Checkpoint } from '../src/snapshot-format.ts'
-import { SnapshotStore, UnknownStoreVersionError, type StoreSession } from '../src/snapshot.ts'
+import { checkpointFileName, parseCheckpoint, type Checkpoint } from '../src/store/format.ts'
+import { SnapshotStore, UnknownStoreVersionError, type StoreSession } from '../src/store/index.ts'
 
 let root: string
 let ws: string

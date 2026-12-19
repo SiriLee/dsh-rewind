@@ -25,7 +25,7 @@ import {
   type RestoreOutcome,
   type SkippedPath,
   type StoreSession,
-} from './snapshot.ts'
+} from './store/index.ts'
 
 /** The contract's major version, reported by `GET /v1/health`. */
 export const CONTRACT_VERSION = 1
