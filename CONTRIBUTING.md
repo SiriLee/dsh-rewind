@@ -61,7 +61,8 @@ npm run verify:host    # end-to-end host verification (full check suite)
 
 - Pure planning (`rewind.ts`, `hidden.ts`) → unit tests in `tests/`.
 - Store behavior (`src/store/store.ts`) → `tests/checkpoint-store.test.ts` and
-  `tests/checkpoint-restore.test.ts`, plus
+  `tests/checkpoint-restore.test.ts`, plus `tests/store-fixture.test.ts` (v3
+  fixture), `tests/store-boundary.test.ts` (import boundary) and
   `tests/lifecycle-roundtrip.test.ts`; `scripts/verify-host.mjs` drives the
   built plugin end to end (pre-step manifests, first touch, restore).
 - Harness interaction → the compatibility suites

@@ -46,6 +46,7 @@
 
 ## Further reading
 - Design boundaries: `docs/boundaries.md`
+- Checkpoint store contract: `docs/contracts/store.md`
 - Security model: `docs/security-model.md`
 - Vulnerability reporting policy: `SECURITY.md`
 - Interfaces / compatibility: `docs/harness-reference.md`, `docs/compat/audit.md`

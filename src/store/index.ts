@@ -11,8 +11,10 @@
 
 export {
   DEFAULT_MAX_FILE_BYTES,
+  STORE_VERSION_UNSUPPORTED,
   SnapshotStore,
   UnknownStoreVersionError,
+  isUnknownStoreVersionError,
 } from './store.ts'
 export type {
   Checkpoint,
@@ -22,4 +24,6 @@ export type {
   RestoreOutcome,
   SkippedPath,
   StoreSession,
+  StoreWarning,
+  StoreWarningCode,
 } from './store.ts'

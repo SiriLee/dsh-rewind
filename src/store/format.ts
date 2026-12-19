@@ -33,8 +33,13 @@ export const VERSIONS_DIR = 'versions'
 /** Session-dir metadata file. */
 export const META_FILE = 'meta.json'
 
+/** Stable machine code for an unsupported (newer) store version. */
+export const STORE_VERSION_UNSUPPORTED = 'store-version-unsupported'
+
 /** Thrown when a store is newer than this build understands. */
 export class UnknownStoreVersionError extends Error {
+  readonly code = STORE_VERSION_UNSUPPORTED
+
   constructor(
     /** The version found on disk. */
     readonly version: number,
@@ -44,6 +49,11 @@ export class UnknownStoreVersionError extends Error {
     super(`checkpoint store version ${version} is newer than this plugin understands (${source})`)
     this.name = 'UnknownStoreVersionError'
   }
+}
+
+/** Whether a thrown value is the store's unsupported-version failure. */
+export function isUnknownStoreVersionError(error: unknown): error is UnknownStoreVersionError {
+  return error instanceof Error && (error as { code?: unknown }).code === STORE_VERSION_UNSUPPORTED
 }
 
 /** `meta.json` as written by this build. */

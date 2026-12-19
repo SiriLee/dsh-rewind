@@ -21,11 +21,12 @@ import { REWIND_MARKER_CONTENT, REWIND_MARKER_SOURCE } from './marker.ts'
 import { isHumanUserMessageEvent, planRewind, RewindError, type RewindPlan } from './rewind.ts'
 import {
   SnapshotStore,
-  UnknownStoreVersionError,
+  isUnknownStoreVersionError,
   type RestoreOutcome,
   type SkippedPath,
   type StoreSession,
 } from './store/index.ts'
+import { formatStoreWarning } from './store-warnings.ts'
 
 /** The contract's major version, reported by `GET /v1/health`. */
 export const CONTRACT_VERSION = 1
@@ -174,7 +175,7 @@ export async function ensureStoreSession(
   // checkpoint write until this load completes (`assertUsable`), so a message
   // appended in the meantime cannot own one. The id prune drops only orphans.
   const { warnings } = await store.loadSession(await storeSessionOf(session))
-  for (const warning of warnings) log(`[dsh-rewind] ${warning}`)
+  for (const warning of warnings) log(`[dsh-rewind] ${formatStoreWarning(warning)}`)
 }
 
 /**
@@ -413,7 +414,7 @@ export class RewindEngine {
         skipped: preview.skipped.map(contractSkip),
       }
     } catch (error) {
-      if (error instanceof UnknownStoreVersionError) {
+      if (isUnknownStoreVersionError(error)) {
         this.log(`[dsh-rewind] checkpoint store v${error.version} is newer than this plugin understands; file preview skipped`)
         return { available: false, reason: 'store-unsupported' }
       }
@@ -429,7 +430,7 @@ export class RewindEngine {
     try {
       outcome = await this.deps.store.restoreAfter(session.id, messageId)
     } catch (error) {
-      if (error instanceof UnknownStoreVersionError) {
+      if (isUnknownStoreVersionError(error)) {
         this.log(`[dsh-rewind] checkpoint store v${error.version} is newer than this plugin understands; file restore skipped`)
         return { applied: false, reason: 'store-unsupported' }
       }

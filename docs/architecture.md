@@ -30,6 +30,7 @@ src/store/format.ts     durable format: naming, meta/checkpoint codecs,
 src/store/fs.ts         filesystem primitives: atomic JSON, streaming compares,
                         location pin, unsafe-target rejection
 src/snapshot-cleanup.ts cleanup policy + auto-sweep
+src/store-warnings.ts  host rendering of store warning codes
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
 src/client/command-takeover.ts  command-face takeover service (ctx.dshRewind.commands)
 src/client/button-face.ts  button-face takeover service (ctx.dshRewind.buttons)
@@ -81,7 +82,8 @@ Two dependency rules keep the design testable:
    and a test-only restore-rename hook), and the on-disk shape lives in
    `format.ts`, so the store is testable without the harness and the format is
    testable without the store; `tests/store-boundary.test.ts` enforces the
-   import boundary.
+   import boundary. The command/type contract is in
+   [the store contract](contracts/store.md).
 
 ## Rewind pipeline
 

@@ -33,6 +33,7 @@ import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
 import { join } from 'node:path'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { formatStoreWarning } from './store-warnings.ts'
 import { listRewindCandidates } from './rewind.ts'
 import {
   CONTRACT_VERSION,
@@ -227,7 +228,7 @@ async function captureFirstTouch(
     // A non-local backend has no host path a node:fs restore could safely touch.
     if (fs.processPathFromHostPath(target.displayPath) === undefined) continue
     const { warnings } = await store.captureFirstTouch(agent.session.id, target.displayPath)
-    for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
+    for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
   }
 }
 
@@ -699,7 +700,7 @@ export function apply(ctx: Context, config?: Config): void {
     try {
       if (lifecycle.signal.aborted) return
       const { warnings } = await store.loadSession(await storeSessionOf(session), { force: true })
-      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
+      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
     } catch (error) {
       ctx.logger.warn(`[dsh-rewind] checkpoint store load failed for ${session.id}: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -737,7 +738,7 @@ export function apply(ctx: Context, config?: Config): void {
       }
       if (batch.length === 0) return decision
       const { warnings } = await store.createCheckpoints(session.id, session.header.version, batch)
-      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
+      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
     } catch (error) {
       // A checkpoint failure must not consume the user's message. Drop the
       // current reference so this turn's later first touches are skipped, and

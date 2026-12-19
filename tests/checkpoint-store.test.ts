@@ -223,7 +223,7 @@ describe('load and retention', () => {
     await writeFile(file, '{', 'utf8')
     const reopened = new SnapshotStore(storeRoot)
     const result = await reopened.loadSession(view(['m1', 'm2']))
-    expect(result.warnings.some(warning => warning.includes('corrupt checkpoint') && warning.includes('discarded'))).toBe(true)
+    expect(result.warnings).toContainEqual({ code: 'checkpoint-corrupt', subject: sessionId, detail: checkpointFileName('m2') })
     await expect(stat(file)).rejects.toThrow()
     expect(await readdir(join(storeRoot, sessionId, 'checkpoints'))).toHaveLength(1)
   })
@@ -260,9 +260,33 @@ describe('load and retention', () => {
     await writeFile(join(storeRoot, sessionId, '5', 'call.json'), '{"callId":"c"}', 'utf8')
     await writeFile(join(storeRoot, sessionId, 'journal-op.json'), '{}', 'utf8')
     const result = await store.loadSession(view(['m1']))
-    expect(result.warnings.some(warning => warning.includes('legacy snapshot data ignored'))).toBe(true)
+    expect(result.warnings).toContainEqual({ code: 'legacy-data-ignored', subject: sessionId })
     await expect(stat(join(storeRoot, sessionId, '5', 'call.json'))).resolves.toBeDefined()
     expect(await store.restoreAfter(sessionId, 'm1')).toMatchObject({ noCheckpoint: true, restored: [], deleted: [] })
+  })
+
+  it('ignores crash leftovers and reclaims orphan versions on load', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const file = await touch('a.txt', 'one')
+    expect((await store.captureFirstTouch(sessionId, file)).recorded).toBe(true)
+    const sessionDir = join(storeRoot, sessionId)
+    const versionsDir = join(sessionDir, 'versions')
+    const orphan = join(versionsDir, `${'0'.repeat(16)}@v99`)
+    const versionTmp = join(versionsDir, 'crashed.tmp')
+    const checkpointTmp = join(sessionDir, 'checkpoints', 'crashed.json.tmp')
+    const metaTmp = join(sessionDir, 'meta.json.tmp')
+    for (const leftover of [orphan, versionTmp, checkpointTmp, metaTmp]) {
+      await writeFile(leftover, 'crashed', 'utf8')
+    }
+
+    const reopened = new SnapshotStore(storeRoot)
+    const result = await reopened.loadSession(view(['m1']))
+    expect(result.warnings).toEqual([])
+    expect(await versionFiles()).toHaveLength(1)
+    for (const leftover of [orphan, versionTmp, checkpointTmp, metaTmp]) {
+      await expect(stat(leftover)).rejects.toThrow()
+    }
   })
 
   it('creates new storage alongside legacy data without touching it', async () => {
@@ -291,7 +315,7 @@ describe('load and retention', () => {
     const meta = join(dir, 'meta.json')
     await writeFile(meta, JSON.stringify({ store: 2, sessionFormat: 4 }), 'utf8')
     const result = await store.loadSession(view(['m1']))
-    expect(result.warnings.some(warning => warning.includes('store format 2 is not supported'))).toBe(true)
+    expect(result.warnings).toContainEqual({ code: 'store-format-unsupported', subject: sessionId, detail: '2' })
     await expect(stat(meta)).rejects.toThrow()
     await checkpoint(['m1'])
     expect(await readCheckpoint('m1')).toBeDefined()
@@ -308,7 +332,7 @@ describe('load and retention', () => {
 
     const reopened = new SnapshotStore(storeRoot)
     const result = await reopened.loadSession(view(['m1'], 4))
-    expect(result.warnings.some(warning => warning.includes('discarded'))).toBe(true)
+    expect(result.warnings).toContainEqual({ code: 'session-format-mismatch', subject: sessionId, detail: '4 vs 3' })
     await expect(stat(join(storeRoot, sessionId, 'checkpoints'))).rejects.toThrow()
     await expect(stat(join(storeRoot, sessionId, 'versions'))).rejects.toThrow()
     await expect(stat(join(legacy, 'old.json'))).resolves.toBeDefined()
@@ -337,7 +361,7 @@ describe('fail-closed metadata', () => {
     await writeFile(join(storeRoot, sessionId, 'meta.json'), '{', 'utf8')
     const reopened = new SnapshotStore(storeRoot)
     const result = await reopened.loadSession(view(['m1']))
-    expect(result.warnings.some(warning => warning.includes('corrupt'))).toBe(true)
+    expect(result.warnings).toContainEqual({ code: 'meta-corrupt', subject: sessionId })
     await expect(stat(join(storeRoot, sessionId, 'checkpoints'))).rejects.toThrow()
     await expect(stat(legacy)).resolves.toBeDefined()
   })
