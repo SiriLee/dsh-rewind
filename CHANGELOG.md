@@ -10,7 +10,35 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.1...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.29.0...vNEXT
+
+## [0.29.0] - 2026-12-19
+
+> 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
+
+### 体验优化
+
+- **文件检查点使用 Rust 重构。** 检查点存储改由 Rust 原生核心实现，提升文件快照与还原的响应速度，降低文件扫描、first-touch 采集和批量恢复中的异步调度与运行时开销，并借助强类型与内存安全特性提升安全性和稳定性；磁盘格式仍为 v3，既有检查点无需迁移。（#128）@SiriLee
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.3.0-rc.4`。** 审计目标与 `@deepseek-ai/*` 开发依赖升到 rc.4；本插件依赖的接口未变，`engines.dsh` 与 peers 范围保持 `>=0.3.0-rc.1 <0.4.0-0` 不变。 @SiriLee
+- **检查点 addon 随包提供五个平台版本（对齐 DSH 官方平台范围）。** 覆盖 linux-x64 / linux-arm64（glibc 2.28+）、macos-x64 / macos-arm64（macOS 14+）与 win-x64；其他平台仍可正常回退对话，文件快照与还原会自动跳过。（#128）@SiriLee
+
+---
+
+> DSH `>=0.3.0-rc.1 <0.4.0-0` supported
+
+### Improvements
+
+- **File checkpoints are rebuilt in Rust.** The checkpoint store now runs on a Rust native core for faster file snapshots and restores, reducing async scheduling and runtime overhead in file scanning, first-touch capture and batch restore, while strong typing and memory safety improve security and stability; the v3 on-disk format is unchanged, so existing checkpoints need no migration. (#128) @SiriLee
+
+### Chores
+
+- **Align the compatibility target with DSH `0.3.0-rc.4`.** The audit target and the `@deepseek-ai/*` devDependencies move to rc.4; the interfaces this plugin depends on are unchanged, and the `engines.dsh` and peer ranges stay `>=0.3.0-rc.1 <0.4.0-0`. @SiriLee
+- **The checkpoint addon ships builds for five platforms (aligned with DSH's official platform range).** Builds cover linux-x64 / linux-arm64 (glibc 2.28+), macos-x64 / macos-arm64 (macOS 14+) and win-x64; on other platforms conversation rewind keeps working and file snapshots/restore are skipped automatically. (#128) @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.28.1...v0.29.0
 
 ## [0.28.1] - 2026-12-17
 
