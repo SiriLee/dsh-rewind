@@ -9,6 +9,8 @@ node_modules/
 /lib
 *.tgz
 *.tsbuildinfo
+/native/store/target/
+/native/prebuilds/
 
 # Test output
 coverage/

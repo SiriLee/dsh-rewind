@@ -12,10 +12,10 @@
 export {
   DEFAULT_MAX_FILE_BYTES,
   STORE_VERSION_UNSUPPORTED,
-  SnapshotStore,
   UnknownStoreVersionError,
   isUnknownStoreVersionError,
-} from './store.ts'
+} from './contract.ts'
+export { SnapshotStore } from './rust.ts'
 export type {
   Checkpoint,
   FileImpact,
@@ -26,4 +26,4 @@ export type {
   StoreSession,
   StoreWarning,
   StoreWarningCode,
-} from './store.ts'
+} from './contract.ts'

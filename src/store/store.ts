@@ -26,7 +26,6 @@ import {
   CURRENT_STORE_VERSION,
   META_FILE,
   VERSIONS_DIR,
-  UnknownStoreVersionError,
   checkpointFileName,
   checkpointToJson,
   metaToJson,
@@ -43,6 +42,13 @@ import {
   type SkippedPath,
 } from './format.ts'
 import {
+  DEFAULT_MAX_FILE_BYTES,
+  UnknownStoreVersionError,
+  type SnapshotStoreOptions,
+  type StoreSession,
+  type StoreWarning,
+} from './contract.ts'
+import {
   dirSizeAndLastActive,
   isEnoent,
   isUnsafeTarget,
@@ -54,9 +60,6 @@ import {
 
 export {
   CURRENT_STORE_VERSION,
-  STORE_VERSION_UNSUPPORTED,
-  UnknownStoreVersionError,
-  isUnknownStoreVersionError,
   type Checkpoint,
   type FileImpact,
   type FileState,
@@ -65,50 +68,19 @@ export {
   type RestoreOutcome,
   type SkippedPath,
 } from './format.ts'
-
-/**
- * A regular file larger than this is NOT versioned. The cap keeps one oversized
- * file from dominating the store: an over-cap state produces no new version, and
- * a restore skips it while it stays over the cap. Exposed as the `maxFileBytes`
- * config field (`0` disables it).
- */
-export const DEFAULT_MAX_FILE_BYTES = 8 * 1024 * 1024
+export {
+  DEFAULT_MAX_FILE_BYTES,
+  STORE_VERSION_UNSUPPORTED,
+  UnknownStoreVersionError,
+  isUnknownStoreVersionError,
+  type SnapshotStoreOptions,
+  type StoreSession,
+  type StoreWarning,
+  type StoreWarningCode,
+} from './contract.ts'
 
 /** Newest checkpoints kept per session (also the rewind candidate window). */
 export const RETAINED_CHECKPOINTS = 100
-
-/** The session facts loading needs; kept structural so the store stays host-free. */
-export interface StoreSession {
-  readonly id: string
-  /** DSH session format (`session.header.version`). */
-  readonly version: number
-  /** Every `user/message` id currently in the session log. */
-  readonly messageIds: readonly string[]
-}
-
-/** Stable warning codes; the host shell turns them into log text. */
-export type StoreWarningCode =
-  | 'legacy-data-ignored'
-  | 'meta-missing'
-  | 'meta-corrupt'
-  | 'store-too-new'
-  | 'store-format-unsupported'
-  | 'session-format-mismatch'
-  | 'checkpoint-corrupt'
-  | 'gc-failed'
-  | 'probe-failed'
-  | 'no-location-pin'
-  | 'copy-failed'
-  | 'remove-failed'
-
-/** One store warning: a stable code plus the raw subject/detail it refers to. */
-export interface StoreWarning {
-  readonly code: StoreWarningCode
-  /** The path, file name or session id the warning refers to. */
-  readonly subject: string
-  /** Raw error text or diagnostic value; never localized. */
-  readonly detail?: string
-}
 
 /** One loaded manifest plus its absolute file name. */
 interface StoredCheckpoint extends Checkpoint {
@@ -132,12 +104,6 @@ interface SessionState {
   lastTime: number
   /** Tail of the per-session mutation queue. */
   lock: Promise<unknown>
-}
-
-/** Options for {@link SnapshotStore}. */
-export interface SnapshotStoreOptions {
-  /** Per-file cap in bytes; `<= 0` disables it. */
-  readonly maxFileBytes?: number
 }
 
 /** One restore plan. */

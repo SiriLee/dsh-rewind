@@ -36,9 +36,108 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-linux:
+    name: Native addon (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-latest
+            image: quay.io/pypi/manylinux_2_28_x86_64
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            image: quay.io/pypi/manylinux_2_28_aarch64
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Build addon for the glibc 2.28 baseline
+        env:
+          TARGET: ${{ matrix.target }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          mkdir -p "native/prebuilds/${TARGET}"
+          HOST_UID=$(id -u)
+          HOST_GID=$(id -g)
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            -e TARGET="$TARGET" \
+            -e HOST_UID="$HOST_UID" \
+            -e HOST_GID="$HOST_GID" \
+            -e CARGO_HOME=/tmp/cargo \
+            -e RUSTUP_HOME=/tmp/rustup \
+            -e CARGO_TARGET_DIR=/tmp/target \
+            "$IMAGE" \
+            bash -lc '
+              set -e
+              command -v curl >/dev/null 2>&1 || dnf install -y curl
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable >/dev/null
+              . /tmp/cargo/env
+              cargo build --release --manifest-path native/store/Cargo.toml
+              mkdir -p "native/prebuilds/$TARGET"
+              cp /tmp/target/release/libdsh_rewind_store.so "native/prebuilds/$TARGET/store.node"
+              chown -R "$HOST_UID:$HOST_GID" native/prebuilds
+            '
+
+      - run: npm run build
+      - run: npx vitest run tests/checkpoint-store.test.ts tests/checkpoint-restore.test.ts tests/store-fixture.test.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: native/prebuilds/${{ matrix.target }}/store.node
+          if-no-files-found: error
+
+  build-native:
+    name: Native addon (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: macos-arm64
+            runner: macos-latest
+          - target: macos-x64
+            runner: macos-15-intel
+          - target: win-x64
+            runner: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:native
+      - run: npm run build
+      - run: npx vitest run tests/checkpoint-store.test.ts tests/checkpoint-restore.test.ts tests/store-fixture.test.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: native/prebuilds/${{ matrix.target }}/store.node
+          if-no-files-found: error
+
   publish:
+    needs: [build-linux, build-native]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -61,6 +160,12 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
+      - uses: actions/download-artifact@v4
+        with:
+          path: native/prebuilds
+
+      - run: npm run verify:prebuilds
+
       - name: Verify tag matches package.json version
         if: github.ref_type == 'tag'
         run: |
@@ -72,7 +177,7 @@ jobs:
           fi
           echo "Tag and package.json version both = $PKG"
 
-      - run: npm run check
+      - run: npm run check:prebuilt
 
       # Idempotency guard: makes workflow_dispatch re-runs (and tag pushes of
       # an already-published version) safe.

@@ -20,6 +20,20 @@
 
 import { createHash } from 'node:crypto'
 import { isAbsolute } from 'node:path'
+import type { Checkpoint, FileState } from './contract.ts'
+
+export {
+  STORE_VERSION_UNSUPPORTED,
+  UnknownStoreVersionError,
+  isUnknownStoreVersionError,
+  type Checkpoint,
+  type FileImpact,
+  type FileState,
+  type PruneStaleReport,
+  type RestoreOutcome,
+  type SkipReason,
+  type SkippedPath,
+} from './contract.ts'
 
 /** Current on-disk store format. A higher value is newer than this build. */
 export const CURRENT_STORE_VERSION = 3
@@ -33,69 +47,12 @@ export const VERSIONS_DIR = 'versions'
 /** Session-dir metadata file. */
 export const META_FILE = 'meta.json'
 
-/** Stable machine code for an unsupported (newer) store version. */
-export const STORE_VERSION_UNSUPPORTED = 'store-version-unsupported'
-
-/** Thrown when a store is newer than this build understands. */
-export class UnknownStoreVersionError extends Error {
-  readonly code = STORE_VERSION_UNSUPPORTED
-
-  constructor(
-    /** The version found on disk. */
-    readonly version: number,
-    /** Where it was found. */
-    readonly source: string,
-  ) {
-    super(`checkpoint store version ${version} is newer than this plugin understands (${source})`)
-    this.name = 'UnknownStoreVersionError'
-  }
-}
-
-/** The fields the host relies on for an unsupported store version. */
-export interface UnknownStoreVersionFailure {
-  readonly code: typeof STORE_VERSION_UNSUPPORTED
-  readonly version: number
-  readonly source: string
-}
-
-/** Whether a value is the store's unsupported-version failure. */
-export function isUnknownStoreVersionError(error: unknown): error is UnknownStoreVersionFailure {
-  if (typeof error !== 'object' || error === null) return false
-  const record = error as Record<string, unknown>
-  return record.code === STORE_VERSION_UNSUPPORTED
-    && typeof record.version === 'number'
-    && typeof record.source === 'string'
-}
-
 /** `meta.json` as written by this build. */
 export interface StoreMeta {
   /** Store format; higher than {@link CURRENT_STORE_VERSION} is fail-closed. */
   readonly store: number
   /** DSH session format the manifests were anchored under. */
   readonly sessionFormat: number
-}
-
-/** One path's state at a checkpoint. */
-export interface FileState {
-  /** Per-path version, monotonic and never reused, including `null` states. */
-  readonly v: number
-  /** Version file name (`<hash>@v<N>`), or `null` when the file did not exist. */
-  readonly blob: string | null
-  /** Content size; present exactly when `blob` is non-null. */
-  readonly size?: number
-  /** Captured permission bits (`mode & 0o7777`). */
-  readonly mode?: number
-  /** Parent-directory realpath captured at capture time (location pin). */
-  readonly parent?: string
-}
-
-/** One user message's dense file-state manifest. */
-export interface Checkpoint {
-  readonly store: typeof CURRENT_STORE_VERSION
-  readonly messageId: string
-  /** Monotonic epoch-ms order key. */
-  readonly time: number
-  readonly files: Record<string, FileState>
 }
 
 /** One action the restore plan would apply to the live disk. */
@@ -115,41 +72,6 @@ export type PlannedAction =
     readonly action: 'delete'
     readonly parent: string
   }
-
-/** Why a path was skipped rather than restored or deleted. */
-export type SkipReason = 'oversized' | 'unsafe' | 'parent' | 'missing'
-
-/** One path the restore left alone. */
-export interface SkippedPath {
-  readonly path: string
-  readonly reason: SkipReason
-}
-
-/** Per-file impact shown in the preview. */
-export interface FileImpact {
-  readonly path: string
-  readonly action: 'restore' | 'delete'
-}
-
-/** Result of one restore pass; `noCheckpoint` means no file operation ran. */
-export interface RestoreOutcome {
-  readonly restored: string[]
-  readonly deleted: string[]
-  readonly skipped: SkippedPath[]
-  readonly failed: { readonly path: string; readonly message: string }[]
-  readonly noCheckpoint: boolean
-}
-
-/** Result of a stale-session sweep. */
-export interface PruneStaleReport {
-  readonly scanned: number
-  readonly deleted: number
-  readonly freedBytes: number
-  readonly kept: number
-  readonly remainingBytes: number
-  readonly skippedActive: number
-  readonly dryRun: boolean
-}
 
 /** Sanitize a message id into a safe path segment. */
 export function safeFileId(value: string): string {

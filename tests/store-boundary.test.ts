@@ -8,7 +8,8 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const srcDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src')
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const srcDir = join(root, 'src')
 const storeDir = join(srcDir, 'store')
 const facade = resolve(storeDir, 'index.ts')
 
@@ -54,5 +55,18 @@ describe('store boundary', () => {
       }
     }
     expect(violations).toEqual([])
+  })
+
+  it('native store crate stays independent of the host and DSH packages', async () => {
+    const crateDir = join(root, 'native', 'store')
+    const files = [
+      join(crateDir, 'Cargo.toml'),
+      join(crateDir, 'build.rs'),
+      ...(await readdir(join(crateDir, 'src'))).filter(name => name.endsWith('.rs')).map(name => join(crateDir, 'src', name)),
+    ]
+    for (const file of files) {
+      const source = await readFile(file, 'utf8')
+      expect(source, file).not.toMatch(/@deepseek-ai|\bcordis\b|deepseek[-_]harness|\bdsh-(?:agent|client|session|settings|tools)\b/i)
+    }
   })
 })

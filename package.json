@@ -66,11 +66,14 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:native": "node scripts/build-native.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.client-test.json",
     "test": "vitest run",
     "verify:host": "node scripts/verify-host.mjs",
     "verify:previews": "node scripts/verify-preview-assets.mjs",
-    "check": "npm run typecheck && npm run build && npm test && node scripts/verify-host.mjs && npm pack --dry-run",
+    "verify:prebuilds": "node scripts/verify-native-prebuilds.mjs",
+    "check": "npm run typecheck && npm run build:native && npm run build && npm test && node scripts/verify-host.mjs && npm pack --dry-run",
+    "check:prebuilt": "npm run typecheck && npm run build && npm test && node scripts/verify-host.mjs && npm pack --dry-run",
     "prepack": "npm run build"
   },
   "publishConfig": {
