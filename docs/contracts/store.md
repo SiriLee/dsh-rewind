@@ -13,7 +13,10 @@ the native crate.
 ## Surface
 
 `new SnapshotStore(root, { maxFileBytes? })` — `root` is an absolute store
-directory chosen by the host.
+directory chosen by the host. Construction never throws when the native addon
+cannot load on this platform: `available` is `false` (with the reason in
+`unavailableReason`) and every operation degrades to an empty store — writes
+and cleanup are no-ops, and previews/restores report `noCheckpoint: true`.
 
 | Method | Request | Result |
 | --- | --- | --- |
@@ -26,7 +29,8 @@ directory chosen by the host.
 | `pruneStale` | `{ keepActiveId?, maxAgeDays, dryRun? }` | `PruneStaleReport` |
 | `readStoreVersion` | `sessionId` | store version or `null` |
 
-Inspection helpers: `isLoaded(sessionId)`, `exists(path)`.
+Inspection helpers: `isLoaded(sessionId)`, `exists(path)`, and the `available`
+capability flag.
 `session.version` is the host's session format, an opaque number to the store.
 `maxFileBytes` is the per-file cap (`0` disables it); retention stays at 100
 manifests per session.

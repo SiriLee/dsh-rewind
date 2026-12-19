@@ -679,6 +679,9 @@ export function apply(ctx: Context, config?: Config): void {
 
   const storeRoot = config?.snapshotDir ?? join(resolveDshHome(config?.dshHome), SNAPSHOT_DIR_NAME)
   const store = new SnapshotStore(storeRoot, { maxFileBytes: config?.maxFileBytes })
+  if (!store.available) {
+    ctx.logger.warn(`[dsh-rewind] native checkpoint store unavailable; file checkpoints and restore are disabled (${store.unavailableReason})`)
+  }
   // Host-internal engine: one commit per session, shared by the public contract.
   const engine = new RewindEngine({
     store,

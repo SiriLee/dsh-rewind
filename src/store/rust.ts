@@ -107,23 +107,40 @@ function decode<T>(raw: string): T {
 }
 
 export class SnapshotStore {
-  private readonly native: NativeStore
+  private readonly native: NativeStore | null
+  /** Whether the native core loaded on this platform. */
+  readonly available: boolean
+  /** Why the native core is unavailable; null when loaded. */
+  readonly unavailableReason: string | null
 
   constructor(root: string, opts?: SnapshotStoreOptions) {
-    const Native = loadNative()
-    this.native = new Native(root, opts?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES)
+    let native: NativeStore | null = null
+    let reason: string | null = null
+    try {
+      const Native = loadNative()
+      native = new Native(root, opts?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES)
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error)
+    }
+    this.native = native
+    this.available = native !== null
+    this.unavailableReason = reason
   }
 
   isLoaded(sessionId: string): boolean {
-    return this.native.isLoaded(sessionId)
+    return this.native?.isLoaded(sessionId) ?? false
   }
 
   async exists(path: string): Promise<boolean> {
-    return decode<boolean>(await this.native.exists(path))
+    const native = this.native
+    return native === null ? false : decode<boolean>(await native.exists(path))
   }
 
   async loadSession(session: StoreSession, opts?: { readonly force?: boolean }): Promise<{ warnings: StoreWarning[] }> {
-    return decode(await this.native.loadSession(session.id, session.version, [...session.messageIds], opts?.force === true))
+    const native = this.native
+    return native === null
+      ? { warnings: [] }
+      : decode(await native.loadSession(session.id, session.version, [...session.messageIds], opts?.force === true))
   }
 
   async createCheckpoints(
@@ -131,15 +148,22 @@ export class SnapshotStore {
     sessionVersion: number,
     messageIds: readonly string[],
   ): Promise<{ warnings: StoreWarning[] }> {
-    return decode(await this.native.createCheckpoints(sessionId, sessionVersion, [...messageIds]))
+    const native = this.native
+    return native === null
+      ? { warnings: [] }
+      : decode(await native.createCheckpoints(sessionId, sessionVersion, [...messageIds]))
   }
 
   async captureFirstTouch(sessionId: string, path: string): Promise<{ recorded: boolean; warnings: StoreWarning[] }> {
-    return decode(await this.native.captureFirstTouch(sessionId, path))
+    const native = this.native
+    return native === null
+      ? { recorded: false, warnings: [] }
+      : decode(await native.captureFirstTouch(sessionId, path))
   }
 
   async abandonCurrent(sessionId: string): Promise<void> {
-    decode<null>(await this.native.abandonCurrent(sessionId))
+    const native = this.native
+    if (native !== null) decode<null>(await native.abandonCurrent(sessionId))
   }
 
   async preview(sessionId: string, messageId: string): Promise<{
@@ -147,11 +171,17 @@ export class SnapshotStore {
     readonly skipped: readonly SkippedPath[]
     readonly noCheckpoint: boolean
   }> {
-    return decode(await this.native.preview(sessionId, messageId))
+    const native = this.native
+    return native === null
+      ? { files: [], skipped: [], noCheckpoint: true }
+      : decode(await native.preview(sessionId, messageId))
   }
 
   async restoreAfter(sessionId: string, messageId: string): Promise<RestoreOutcome> {
-    return decode(await this.native.restoreAfter(sessionId, messageId))
+    const native = this.native
+    return native === null
+      ? { restored: [], deleted: [], skipped: [], failed: [], noCheckpoint: true }
+      : decode(await native.restoreAfter(sessionId, messageId))
   }
 
   async pruneStale(opts: {
@@ -159,10 +189,14 @@ export class SnapshotStore {
     readonly maxAgeDays: number
     readonly dryRun?: boolean
   }): Promise<PruneStaleReport> {
-    return decode(await this.native.pruneStale(opts.keepActiveId ?? null, opts.maxAgeDays, opts.dryRun === true))
+    const native = this.native
+    return native === null
+      ? { scanned: 0, deleted: 0, freedBytes: 0, kept: 0, remainingBytes: 0, skippedActive: 0, dryRun: opts.dryRun === true }
+      : decode(await native.pruneStale(opts.keepActiveId ?? null, opts.maxAgeDays, opts.dryRun === true))
   }
 
   async readStoreVersion(sessionId: string): Promise<number | null> {
-    return decode(await this.native.readStoreVersion(sessionId))
+    const native = this.native
+    return native === null ? null : decode(await native.readStoreVersion(sessionId))
   }
 }
