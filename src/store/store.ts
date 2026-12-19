@@ -151,7 +151,7 @@ interface RestorePlan {
 /** On-disk checkpoint store. Every write goes through `node:fs`. */
 export class SnapshotStore {
   /** Resolved store root (absolute). */
-  readonly root: string
+  private readonly root: string
 
   private readonly maxFileBytes: number
 
