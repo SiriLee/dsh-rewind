@@ -1,7 +1,7 @@
 /**
- * v3 store fixture: what a reader must still be able to open after the store
- * implementation changes. The recorded workspace never existed, so only
- * reading and planning are exercised here — never a restore.
+ * v3 store fixture: a reader must still open it after the store implementation
+ * changes. The recorded workspace does not exist, so this only reads and plans;
+ * it never restores.
  */
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

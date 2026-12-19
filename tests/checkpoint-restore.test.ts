@@ -277,8 +277,8 @@ describe('safety rules', () => {
     await checkpoint(['m2'])
     await writeFile(file, 'two')
 
-    // A crash after the temp copy but before the rename leaves the target at
-    // its old content and the temp inert; the next restore replaces it.
+    // A leftover restore temp (a crash before the rename) leaves the target at
+    // its old content; the next restore replaces it.
     const temp = `${file}.rewind-tmp`
     await writeFile(temp, 'on')
     expect(await readFile(file, 'utf8')).toBe('two')

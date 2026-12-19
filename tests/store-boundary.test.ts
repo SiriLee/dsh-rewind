@@ -1,7 +1,7 @@
 /**
- * The checkpoint store is a host-free unit. This test is the executable form of
- * that boundary: nothing under `src/store/` may import the host, a DSH package,
- * or the harness home; the host may reach the store only through its facade.
+ * The checkpoint store is a host-free unit. Nothing under `src/store/` may
+ * import the host, a DSH package or the harness home, and the host may reach
+ * the store only through its facade.
  */
 import { readFile, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'

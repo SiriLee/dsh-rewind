@@ -658,8 +658,9 @@ async function readCleanupPolicy(
  *
  * @param ctx - context carrying `tools` and an optional `fs`.
  * @param config - resolved plugin config: the store options (`snapshotDir`,
- *  `dshHome`, `maxFileBytes`) plus the live policy
- *  (`fileCheckpointingEnabled`, cleanup `enabled`/`maxAgeDays`).
+ *  `maxFileBytes`), the harness-home override that resolves the default store
+ *  root, plus the live policy (`fileCheckpointingEnabled`, cleanup
+ *  `enabled`/`maxAgeDays`).
  */
 export function apply(ctx: Context, config?: Config): void {
   // Fresh per-mount host state: a fired sweep gate would otherwise survive a

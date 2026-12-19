@@ -78,12 +78,11 @@ Two dependency rules keep the design testable:
    is unit-testable without a host.
 2. **`src/store/` is host-independent** — the host reaches it only through
    `src/store/index.ts` and hands in the root, session facts and limits as plain
-   arguments. It talks to the disk through `fs.ts` (plain `node:fs` primitives
-   and a test-only restore-rename hook), and the on-disk shape lives in
-   `format.ts`, so the store is testable without the harness and the format is
-   testable without the store; `tests/store-boundary.test.ts` enforces the
-   import boundary. The command/type contract is in
-   [the store contract](contracts/store.md).
+   arguments. It talks to the disk through `fs.ts` (plain `node:fs` primitives),
+   and the on-disk shape lives in `format.ts`, so the store is testable without
+   the harness and the format is testable without the store;
+   `tests/store-boundary.test.ts` enforces the import boundary. The command/type
+   contract is in [the store contract](contracts/store.md).
 
 ## Rewind pipeline
 

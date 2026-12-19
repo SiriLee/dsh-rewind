@@ -7,8 +7,7 @@ the store only through `src/store/index.ts`, and everything crossing the facade
 is plain data — no callbacks, no DSH types — so the facade is the substitution
 point for another implementation.
 
-`tests/store-boundary.test.ts` enforces the import boundary; the durable shape
-is specified in [the format doc](../format.md).
+`tests/store-boundary.test.ts` enforces the import boundary.
 
 ## Surface
 
@@ -37,8 +36,9 @@ manifests per session.
   is caller misuse and throws.
 - Loading reconciles meta, drops corrupt/orphan manifests, retains the window
   and GCs. A store newer than this build marks the session unavailable;
-  `preview`, `restoreAfter` and `createCheckpoints` then fail with the
-  unsupported-version error, while the conversation rewind keeps working.
+  `createCheckpoints`, `captureFirstTouch`, `preview` and `restoreAfter` then
+  fail with the unsupported-version error, while the conversation rewind keeps
+  working.
 - `createCheckpoints` makes the batch's last message current, `captureFirstTouch`
   adds the pre-touch row to the current manifest, and `abandonCurrent` drops the
   current reference without touching disk.
