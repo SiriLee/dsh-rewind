@@ -3,12 +3,12 @@
  * retention window, load/orphan cleanup and the fail-closed metadata rules.
  * Everything runs against real files under a temporary directory.
  */
+import { createHash } from 'node:crypto'
 import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { checkpointFileName, parseCheckpoint, type Checkpoint } from '../src/store/format.ts'
-import { STORE_VERSION_UNSUPPORTED, SnapshotStore, UnknownStoreVersionError, type StoreSession } from '../src/store/index.ts'
+import { STORE_VERSION_UNSUPPORTED, SnapshotStore, UnknownStoreVersionError, type Checkpoint, type StoreSession } from '../src/store/index.ts'
 
 let root: string
 let ws: string
@@ -35,11 +35,15 @@ async function checkpoint(messageIds: readonly string[], version = 4): Promise<v
   expect(result.warnings).toEqual([])
 }
 
+/** Spec-derived manifest name (docs/format.md), independent of the implementation. */
+function checkpointFileName(messageId: string): string {
+  const safe = messageId.replace(/[^a-zA-Z0-9._-]/g, '_')
+  return `${safe}-${createHash('sha256').update(messageId).digest('hex').slice(0, 8)}.json`
+}
+
 async function readCheckpoint(messageId: string): Promise<Checkpoint> {
-  const raw = JSON.parse(await readFile(join(storeRoot, sessionId, 'checkpoints', checkpointFileName(messageId)), 'utf8')) as unknown
-  const parsed = parseCheckpoint(raw)
-  if (parsed === undefined) throw new Error(`invalid checkpoint ${messageId}`)
-  return parsed
+  const raw = await readFile(join(storeRoot, sessionId, 'checkpoints', checkpointFileName(messageId)), 'utf8')
+  return JSON.parse(raw) as Checkpoint
 }
 
 async function checkpointFiles(): Promise<string[]> {
