@@ -7,7 +7,7 @@
  * recorded, and the rejection of links and non-regular targets. Nothing here
  * holds state; the store passes in what it needs.
  *
- * @module dsh-rewind/snapshot-fs
+ * @module dsh-rewind/store/fs
  */
 
 import type { Stats } from 'node:fs'

@@ -18,7 +18,7 @@
  * a denied call records nothing. Versions live as shared raw byte files; a
  * rewind reconciles the target manifest against the live disk and applies
  * per-file atomic replaces/deletes. The store keeps the newest 100 manifests
- * per session and survives a host restart. See `src/snapshot.ts`.
+ * per session and survives a host restart. See `src/store/store.ts`.
  *
  * @module dsh-rewind
  */
@@ -31,6 +31,9 @@ import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
+import { join } from 'node:path'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { formatStoreWarning } from './store-warnings.ts'
 import { listRewindCandidates } from './rewind.ts'
 import {
   CONTRACT_VERSION,
@@ -40,7 +43,7 @@ import {
   storeSessionOf,
   type FilesCommit,
 } from './engine.ts'
-import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type RestoreOutcome } from './snapshot.ts'
+import { DEFAULT_MAX_FILE_BYTES, SnapshotStore, type RestoreOutcome } from './store/index.ts'
 import {
   DEFAULT_CLEANUP_CONFIG,
   runAutoCleanupCheck,
@@ -48,8 +51,8 @@ import {
   type CleanupSettings,
 } from './snapshot-cleanup.ts'
 
-export { SnapshotStore } from './snapshot.ts'
-export type { Checkpoint, FileImpact, FileState, PruneStaleReport, RestoreOutcome, SkippedPath, StoreSession } from './snapshot.ts'
+export { SnapshotStore } from './store/index.ts'
+export type { Checkpoint, FileImpact, FileState, PruneStaleReport, RestoreOutcome, SkippedPath, StoreSession } from './store/index.ts'
 
 export const name = 'dsh-rewind'
 export const inject = ['tools', 'settings']
@@ -77,6 +80,9 @@ export type UiOwner = 'auto' | 'self'
 
 /** The default for {@link UiOwner}: respect a third-party claim. */
 export const DEFAULT_UI_OWNER: UiOwner = 'auto'
+
+/** Sub-directory of the harness home holding this plugin's snapshots. */
+const SNAPSHOT_DIR_NAME = 'rewind-snapshots'
 
 /** The default for {@link FileCheckpointingSettings.fileCheckpointingEnabled}. */
 export const DEFAULT_FILE_CHECKPOINTING_ENABLED = true
@@ -222,7 +228,7 @@ async function captureFirstTouch(
     // A non-local backend has no host path a node:fs restore could safely touch.
     if (fs.processPathFromHostPath(target.displayPath) === undefined) continue
     const { warnings } = await store.captureFirstTouch(agent.session.id, target.displayPath)
-    for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
+    for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
   }
 }
 
@@ -652,8 +658,9 @@ async function readCleanupPolicy(
  *
  * @param ctx - context carrying `tools` and an optional `fs`.
  * @param config - resolved plugin config: the store options (`snapshotDir`,
- *  `dshHome`, `maxFileBytes`) plus the live policy
- *  (`fileCheckpointingEnabled`, cleanup `enabled`/`maxAgeDays`).
+ *  `maxFileBytes`), the harness-home override that resolves the default store
+ *  root, plus the live policy (`fileCheckpointingEnabled`, cleanup
+ *  `enabled`/`maxAgeDays`).
  */
 export function apply(ctx: Context, config?: Config): void {
   // Fresh per-mount host state: a fired sweep gate would otherwise survive a
@@ -670,11 +677,8 @@ export function apply(ctx: Context, config?: Config): void {
     child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'dsh-rewind page policy')
   })
 
-  const dshHome = config?.dshHome
-  const store = new SnapshotStore(config?.snapshotDir, {
-    dshHome,
-    maxFileBytes: config?.maxFileBytes,
-  })
+  const storeRoot = config?.snapshotDir ?? join(resolveDshHome(config?.dshHome), SNAPSHOT_DIR_NAME)
+  const store = new SnapshotStore(storeRoot, { maxFileBytes: config?.maxFileBytes })
   // Host-internal engine: one commit per session, shared by the public contract.
   const engine = new RewindEngine({
     store,
@@ -697,7 +701,7 @@ export function apply(ctx: Context, config?: Config): void {
     try {
       if (lifecycle.signal.aborted) return
       const { warnings } = await store.loadSession(await storeSessionOf(session), { force: true })
-      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
+      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
     } catch (error) {
       ctx.logger.warn(`[dsh-rewind] checkpoint store load failed for ${session.id}: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -735,7 +739,7 @@ export function apply(ctx: Context, config?: Config): void {
       }
       if (batch.length === 0) return decision
       const { warnings } = await store.createCheckpoints(session.id, session.header.version, batch)
-      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${warning}`)
+      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
     } catch (error) {
       // A checkpoint failure must not consume the user's message. Drop the
       // current reference so this turn's later first touches are skipped, and

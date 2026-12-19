@@ -270,7 +270,7 @@ Where the controls live is your call:
   `<your package>#dsh-rewind-plugin`.
 
 Expose only the fields you decide to support; anything you leave out stays
-editable in the profile config. Store options — `snapshotDir`, `dshHome`,
+editable in the profile config. Mount-time options — `snapshotDir`, `dshHome`,
 `maxFileBytes` — are read when the plugin mounts, so a change needs a remount
 or a restart. The policy fields are live references; cleanup reads them at its
 once-per-mount check.

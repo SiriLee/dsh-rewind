@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_MAX_FILE_BYTES, SnapshotStore } from '../src/snapshot.ts'
+import { DEFAULT_MAX_FILE_BYTES, SnapshotStore } from '../src/store/index.ts'
 import { DEFAULT_FILE_CHECKPOINTING_ENABLED, Config } from '../src/index.ts'
 import {
   DEFAULT_CLEANUP_CONFIG,

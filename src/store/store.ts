@@ -14,13 +14,13 @@
  * checkpoint and on load. Old per-call snapshot layouts are never read: the
  * stale-session sweep removes their members with the entire session directory.
  *
- * @module dsh-rewind/snapshot
+ * @module dsh-rewind/store/store
  */
 
 import { constants, type Stats } from 'node:fs'
+import { Buffer } from 'node:buffer'
 import { chmod, copyFile, lstat, mkdir, readFile, readdir, rename, rm, stat, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
   CHECKPOINTS_DIR,
   CURRENT_STORE_VERSION,
@@ -41,7 +41,7 @@ import {
   type PruneStaleReport,
   type RestoreOutcome,
   type SkippedPath,
-} from './snapshot-format.ts'
+} from './format.ts'
 import {
   dirSizeAndLastActive,
   isEnoent,
@@ -50,11 +50,13 @@ import {
   parentStillMatches,
   sameFileBytes,
   writeJsonAtomic,
-} from './snapshot-fs.ts'
+} from './fs.ts'
 
 export {
   CURRENT_STORE_VERSION,
+  STORE_VERSION_UNSUPPORTED,
   UnknownStoreVersionError,
+  isUnknownStoreVersionError,
   type Checkpoint,
   type FileImpact,
   type FileState,
@@ -62,10 +64,7 @@ export {
   type PruneStaleReport,
   type RestoreOutcome,
   type SkippedPath,
-} from './snapshot-format.ts'
-
-/** Sub-directory of the harness home holding this plugin's snapshots. */
-const SNAPSHOT_DIR_NAME = 'rewind-snapshots'
+} from './format.ts'
 
 /**
  * A regular file larger than this is NOT versioned. The cap keeps one oversized
@@ -78,12 +77,6 @@ export const DEFAULT_MAX_FILE_BYTES = 8 * 1024 * 1024
 /** Newest checkpoints kept per session (also the rewind candidate window). */
 export const RETAINED_CHECKPOINTS = 100
 
-/** Test-only seams; the production constructor never sets them. */
-export interface CheckpointStoreHooks {
-  /** Runs after the restore temp file is complete, before its rename. */
-  readonly beforeRestoreRename?: () => void | Promise<void>
-}
-
 /** The session facts loading needs; kept structural so the store stays host-free. */
 export interface StoreSession {
   readonly id: string
@@ -91,6 +84,30 @@ export interface StoreSession {
   readonly version: number
   /** Every `user/message` id currently in the session log. */
   readonly messageIds: readonly string[]
+}
+
+/** Stable warning codes; the host shell turns them into log text. */
+export type StoreWarningCode =
+  | 'legacy-data-ignored'
+  | 'meta-missing'
+  | 'meta-corrupt'
+  | 'store-too-new'
+  | 'store-format-unsupported'
+  | 'session-format-mismatch'
+  | 'checkpoint-corrupt'
+  | 'gc-failed'
+  | 'probe-failed'
+  | 'no-location-pin'
+  | 'copy-failed'
+  | 'remove-failed'
+
+/** One store warning: a stable code plus the raw subject/detail it refers to. */
+export interface StoreWarning {
+  readonly code: StoreWarningCode
+  /** The path, file name or session id the warning refers to. */
+  readonly subject: string
+  /** Raw error text or diagnostic value; never localized. */
+  readonly detail?: string
 }
 
 /** One loaded manifest plus its absolute file name. */
@@ -119,11 +136,8 @@ interface SessionState {
 
 /** Options for {@link SnapshotStore}. */
 export interface SnapshotStoreOptions {
-  readonly dshHome?: string
   /** Per-file cap in bytes; `<= 0` disables it. */
   readonly maxFileBytes?: number
-  /** Test-only seams. */
-  readonly testHooks?: CheckpointStoreHooks
 }
 
 /** One restore plan. */
@@ -137,33 +151,26 @@ interface RestorePlan {
 /** On-disk checkpoint store. Every write goes through `node:fs`. */
 export class SnapshotStore {
   /** Resolved store root (absolute). */
-  readonly root: string
+  private readonly root: string
 
   private readonly maxFileBytes: number
-  private readonly hooks: CheckpointStoreHooks
 
   private readonly sessions = new Map<string, SessionState>()
   private readonly legacyWarned = new Set<string>()
 
-  constructor(root?: string, opts?: SnapshotStoreOptions) {
+  constructor(root: string, opts?: SnapshotStoreOptions) {
     this.maxFileBytes = opts?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
-    this.hooks = opts?.testHooks ?? {}
-    this.root = root ?? join(resolveDshHome(opts?.dshHome), SNAPSHOT_DIR_NAME)
+    this.root = root
   }
 
   /** Absolute path of one session's store directory. */
-  sessionDir(sessionId: string): string {
+  private sessionDir(sessionId: string): string {
     return join(this.root, safeSessionId(sessionId))
   }
 
   /** True when `size` is over the per-file cap. */
-  isOverFileCap(size: number | undefined): boolean {
+  private isOverFileCap(size: number | undefined): boolean {
     return this.maxFileBytes > 0 && size !== undefined && size > this.maxFileBytes
-  }
-
-  /** The cap in force, for reporting (0 = unlimited). */
-  get fileCapBytes(): number {
-    return this.maxFileBytes
   }
 
   /** Whether this store has already loaded `sessionId`. */
@@ -187,11 +194,11 @@ export class SnapshotStore {
    * retain the newest 100, and GC. Returns one-time warnings for the caller to
    * log. A newer store sets the session unavailable instead of throwing.
    */
-  async loadSession(session: StoreSession, opts?: { readonly force?: boolean }): Promise<{ warnings: string[] }> {
+  async loadSession(session: StoreSession, opts?: { readonly force?: boolean }): Promise<{ warnings: StoreWarning[] }> {
     return await this.withLock(session.id, async (state) => {
       if (state.loaded && opts?.force !== true) return { warnings: [] }
       this.resetState(state)
-      const warnings: string[] = []
+      const warnings: StoreWarning[] = []
       await this.loadLocked(state, session, warnings)
       state.loaded = true
       return { warnings }
@@ -207,14 +214,14 @@ export class SnapshotStore {
     sessionId: string,
     sessionVersion: number,
     messageIds: readonly string[],
-  ): Promise<{ warnings: string[] }> {
+  ): Promise<{ warnings: StoreWarning[] }> {
     if (messageIds.length === 0) return { warnings: [] }
     return await this.withLock(sessionId, async (state) => {
       this.assertUsable(state)
       // A failed creation leaves no current checkpoint: later first touches in
       // this turn must not migrate into the previous message's manifest.
       state.current = undefined
-      const warnings: string[] = []
+      const warnings: StoreWarning[] = []
       const previous = state.order.at(-1)
       const files = previous === undefined ? {} : await this.scanFiles(sessionId, previous.files, warnings)
       const created: StoredCheckpoint[] = []
@@ -249,7 +256,7 @@ export class SnapshotStore {
       try {
         warnings.push(...await this.gc(sessionId, state))
       } catch (error) {
-        warnings.push(`checkpoint GC failed: ${messageOf(error)}`)
+        warnings.push({ code: 'gc-failed', subject: sessionId, detail: messageOf(error) })
       }
       return { warnings }
     })
@@ -271,26 +278,26 @@ export class SnapshotStore {
    * A missing current checkpoint means the plugin mounted mid-turn: skip, so
    * later rows can never migrate into the previous message's manifest.
    */
-  async captureFirstTouch(sessionId: string, path: string): Promise<{ recorded: boolean; warnings: string[] }> {
+  async captureFirstTouch(sessionId: string, path: string): Promise<{ recorded: boolean; warnings: StoreWarning[] }> {
     return await this.withLock(sessionId, async (state) => {
       if (!state.loaded) throw new Error(`checkpoint store for ${sessionId} is not loaded`)
       if (state.unavailable !== undefined) throw state.unavailable
       const current = state.current
       if (current === undefined) return { recorded: false, warnings: [] }
       if (Object.hasOwn(current.files, path)) return { recorded: false, warnings: [] }
-      const warnings: string[] = []
+      const warnings: StoreWarning[] = []
       let live: Stats | undefined
       try {
         live = await lstat(path)
       } catch (error) {
         if (!isEnoent(error)) {
-          warnings.push(`first-touch probe failed for ${path}: ${messageOf(error)}`)
+          warnings.push({ code: 'probe-failed', subject: path, detail: messageOf(error) })
           return { recorded: false, warnings }
         }
       }
       const parent = await locationPin(path)
       if (parent === undefined) {
-        warnings.push(`first-touch skipped ${path}: no location pin`)
+        warnings.push({ code: 'no-location-pin', subject: path })
         return { recorded: false, warnings }
       }
       let row: FileState
@@ -303,7 +310,7 @@ export class SnapshotStore {
         try {
           written = await this.writeVersion(sessionId, path, 1)
         } catch (error) {
-          warnings.push(`first-touch copy failed for ${path}: ${messageOf(error)}`)
+          warnings.push({ code: 'copy-failed', subject: path, detail: messageOf(error) })
           return { recorded: false, warnings }
         }
         row = { v: 1, blob: written.name, size: written.size, mode: live.mode & 0o7777, parent }
@@ -337,8 +344,8 @@ export class SnapshotStore {
       return {
         files: plan.actions
           .map(action => ({ path: action.path, action: action.action }))
-          .sort((a, b) => a.path.localeCompare(b.path)),
-        skipped: [...plan.skipped].sort((a, b) => a.path.localeCompare(b.path)),
+          .sort((a, b) => compareUtf8(a.path, b.path)),
+        skipped: [...plan.skipped].sort((a, b) => compareUtf8(a.path, b.path)),
         noCheckpoint: plan.noCheckpoint,
       }
     })
@@ -473,7 +480,7 @@ export class SnapshotStore {
   private async scanFiles(
     sessionId: string,
     previous: Record<string, FileState>,
-    warnings: string[],
+    warnings: StoreWarning[],
   ): Promise<Record<string, FileState>> {
     const next: Record<string, FileState> = {}
     for (const [path, row] of Object.entries(previous)) {
@@ -487,14 +494,14 @@ export class SnapshotStore {
     sessionId: string,
     path: string,
     previous: FileState,
-    warnings: string[],
+    warnings: StoreWarning[],
   ): Promise<FileState> {
     let live: Stats | undefined
     try {
       live = await lstat(path)
     } catch (error) {
       if (!isEnoent(error)) {
-        warnings.push(`checkpoint probe failed for ${path}: ${messageOf(error)}`)
+        warnings.push({ code: 'probe-failed', subject: path, detail: messageOf(error) })
         return previous
       }
     }
@@ -502,7 +509,7 @@ export class SnapshotStore {
     if (live === undefined) {
       if (previous.blob === null) return previous
       if (parent === undefined) {
-        warnings.push(`checkpoint skipped ${path}: no location pin`)
+        warnings.push({ code: 'no-location-pin', subject: path })
         return previous
       }
       return { v: previous.v + 1, blob: null, parent }
@@ -510,7 +517,7 @@ export class SnapshotStore {
     if (!live.isFile() || live.nlink > 1) return previous
     if (this.isOverFileCap(live.size)) return previous
     if (parent === undefined) {
-      warnings.push(`checkpoint skipped ${path}: no location pin`)
+      warnings.push({ code: 'no-location-pin', subject: path })
       return previous
     }
     const same = await this.contentUnchanged(sessionId, path, previous, live)
@@ -521,7 +528,7 @@ export class SnapshotStore {
     try {
       written = await this.writeVersion(sessionId, path, previous.v + 1)
     } catch (error) {
-      warnings.push(`checkpoint copy failed for ${path}: ${messageOf(error)}`)
+      warnings.push({ code: 'copy-failed', subject: path, detail: messageOf(error) })
       return previous
     }
     return {
@@ -653,7 +660,7 @@ export class SnapshotStore {
         parent: row.parent,
       })
     }
-    actions.sort((a, b) => a.path.localeCompare(b.path))
+    actions.sort((a, b) => compareUtf8(a.path, b.path))
     return { actions, skipped, failed, noCheckpoint: false }
   }
 
@@ -677,7 +684,6 @@ export class SnapshotStore {
       await copyFile(action.source, temp, constants.COPYFILE_EXCL)
       const copied = await stat(temp)
       if (copied.size !== action.size) throw new Error(`version ${basename(action.source)} changed size during restore`)
-      await this.hooks.beforeRestoreRename?.()
       try {
         await rename(temp, action.path)
       } catch (error) {
@@ -696,7 +702,7 @@ export class SnapshotStore {
   }
 
   /** Load one session's retained manifests and GC. */
-  private async loadLocked(state: SessionState, session: StoreSession, warnings: string[]): Promise<void> {
+  private async loadLocked(state: SessionState, session: StoreSession, warnings: StoreWarning[]): Promise<void> {
     const dir = this.sessionDir(session.id)
     let names: string[]
     try {
@@ -707,7 +713,7 @@ export class SnapshotStore {
     }
     if (this.hasLegacyMembers(names) && !this.legacyWarned.has(session.id)) {
       this.legacyWarned.add(session.id)
-      warnings.push(`legacy snapshot data ignored for ${session.id}`)
+      warnings.push({ code: 'legacy-data-ignored', subject: session.id })
     }
     const metaPath = join(dir, META_FILE)
     let raw: string
@@ -716,7 +722,7 @@ export class SnapshotStore {
     } catch (error) {
       if (!isEnoent(error)) throw error
       if (names.includes(CHECKPOINTS_DIR) || names.includes(VERSIONS_DIR)) {
-        warnings.push(`checkpoint metadata missing for ${session.id}; discarded new storage`)
+        warnings.push({ code: 'meta-missing', subject: session.id })
         await this.discardNewStorage(session.id)
       }
       return
@@ -725,28 +731,28 @@ export class SnapshotStore {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      warnings.push(`checkpoint metadata corrupt for ${session.id}; discarded new storage`)
+      warnings.push({ code: 'meta-corrupt', subject: session.id })
       await this.discardNewStorage(session.id)
       return
     }
     const meta = parseMeta(parsed)
     if (meta === undefined) {
-      warnings.push(`checkpoint metadata corrupt for ${session.id}; discarded new storage`)
+      warnings.push({ code: 'meta-corrupt', subject: session.id })
       await this.discardNewStorage(session.id)
       return
     }
     if (meta.store > CURRENT_STORE_VERSION) {
       state.unavailable = new UnknownStoreVersionError(meta.store, metaPath)
-      warnings.push(`file restore disabled for ${session.id}: ${state.unavailable.message}`)
+      warnings.push({ code: 'store-too-new', subject: session.id, detail: state.unavailable.message })
       return
     }
     if (meta.store !== CURRENT_STORE_VERSION) {
-      warnings.push(`checkpoint storage for ${session.id} discarded: store format ${meta.store} is not supported`)
+      warnings.push({ code: 'store-format-unsupported', subject: session.id, detail: String(meta.store) })
       await this.discardNewStorage(session.id)
       return
     }
     if (meta.sessionFormat !== session.version) {
-      warnings.push(`checkpoint storage for ${session.id} discarded: session format ${session.version} does not match stored ${meta.sessionFormat}`)
+      warnings.push({ code: 'session-format-mismatch', subject: session.id, detail: `${session.version} vs ${meta.sessionFormat}` })
       await this.discardNewStorage(session.id)
       return
     }
@@ -763,7 +769,7 @@ export class SnapshotStore {
       const file = join(this.checkpointsDir(session.id), name)
       const info = await lstat(file).catch(() => undefined)
       if (info === undefined || !info.isFile()) {
-        warnings.push(`corrupt checkpoint ${name} discarded for ${session.id}`)
+        warnings.push({ code: 'checkpoint-corrupt', subject: session.id, detail: name })
         await rm(file, { recursive: true, force: true }).catch(() => undefined)
         continue
       }
@@ -782,7 +788,7 @@ export class SnapshotStore {
         checkpoint = undefined
       }
       if (checkpoint === undefined) {
-        warnings.push(`corrupt checkpoint ${name} discarded for ${session.id}`)
+        warnings.push({ code: 'checkpoint-corrupt', subject: session.id, detail: name })
         await rm(file, { force: true }).catch(() => undefined)
         continue
       }
@@ -792,7 +798,7 @@ export class SnapshotStore {
       }
       state.checkpoints.set(file, { ...checkpoint, file })
     }
-    state.order = [...state.checkpoints.values()].sort((a, b) => a.time - b.time || a.file.localeCompare(b.file))
+    state.order = [...state.checkpoints.values()].sort((a, b) => a.time - b.time || compareUtf8(a.file, b.file))
     this.trimRetained(state)
     if (state.order.length > 0) {
       const latest = state.order[state.order.length - 1]!
@@ -803,7 +809,7 @@ export class SnapshotStore {
     try {
       warnings.push(...await this.gc(session.id, state))
     } catch (error) {
-      warnings.push(`checkpoint GC failed for ${session.id}: ${messageOf(error)}`)
+      warnings.push({ code: 'gc-failed', subject: session.id, detail: messageOf(error) })
     }
   }
 
@@ -836,8 +842,8 @@ export class SnapshotStore {
   }
 
   /** Delete unreferenced versions and non-retained manifests. */
-  private async gc(sessionId: string, state: SessionState): Promise<string[]> {
-    const warnings: string[] = []
+  private async gc(sessionId: string, state: SessionState): Promise<StoreWarning[]> {
+    const warnings: StoreWarning[] = []
     const retained = state.order.slice(-RETAINED_CHECKPOINTS)
     const retainedFiles = new Set(retained.map(checkpoint => checkpoint.file))
     const keep = new Set<string>()
@@ -851,13 +857,13 @@ export class SnapshotStore {
       if (!name.endsWith('.json') && !name.endsWith('.tmp')) continue
       const file = join(this.checkpointsDir(sessionId), name)
       if (!name.endsWith('.tmp') && retainedFiles.has(file)) continue
-      await rm(file, { force: true }).catch(error => warnings.push(`failed to remove ${file}: ${messageOf(error)}`))
+      await rm(file, { force: true }).catch(error => warnings.push({ code: 'remove-failed', subject: file, detail: messageOf(error) }))
     }
     const versionNames = await readdir(this.versionsDir(sessionId)).catch(() => [] as string[])
     for (const name of versionNames) {
       if (!name.endsWith('.tmp') && keep.has(name)) continue
       const file = join(this.versionsDir(sessionId), name)
-      await rm(file, { force: true }).catch(error => warnings.push(`failed to remove ${file}: ${messageOf(error)}`))
+      await rm(file, { force: true }).catch(error => warnings.push({ code: 'remove-failed', subject: file, detail: messageOf(error) }))
     }
     await rm(join(this.sessionDir(sessionId), `${META_FILE}.tmp`), { force: true }).catch(() => undefined)
     return warnings
@@ -915,6 +921,11 @@ export class SnapshotStore {
     }
     return state
   }
+}
+
+/** UTF-8 byte order — deterministic across JS and native implementations. */
+function compareUtf8(a: string, b: string): number {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b))
 }
 
 /** Error text for a caught value. */

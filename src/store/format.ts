@@ -13,9 +13,9 @@
  *
  * This module is stateless: naming, JSON codecs and structural validation. The
  * byte-level guarantees (atomic writes, containment, location pins) live in
- * `snapshot-fs.ts`; the lifecycle lives in `snapshot.ts`.
+ * `fs.ts`; the lifecycle lives in `store.ts`.
  *
- * @module dsh-rewind/snapshot-format
+ * @module dsh-rewind/store/format
  */
 
 import { createHash } from 'node:crypto'
@@ -33,8 +33,13 @@ export const VERSIONS_DIR = 'versions'
 /** Session-dir metadata file. */
 export const META_FILE = 'meta.json'
 
+/** Stable machine code for an unsupported (newer) store version. */
+export const STORE_VERSION_UNSUPPORTED = 'store-version-unsupported'
+
 /** Thrown when a store is newer than this build understands. */
 export class UnknownStoreVersionError extends Error {
+  readonly code = STORE_VERSION_UNSUPPORTED
+
   constructor(
     /** The version found on disk. */
     readonly version: number,
@@ -44,6 +49,22 @@ export class UnknownStoreVersionError extends Error {
     super(`checkpoint store version ${version} is newer than this plugin understands (${source})`)
     this.name = 'UnknownStoreVersionError'
   }
+}
+
+/** The fields the host relies on for an unsupported store version. */
+export interface UnknownStoreVersionFailure {
+  readonly code: typeof STORE_VERSION_UNSUPPORTED
+  readonly version: number
+  readonly source: string
+}
+
+/** Whether a value is the store's unsupported-version failure. */
+export function isUnknownStoreVersionError(error: unknown): error is UnknownStoreVersionFailure {
+  if (typeof error !== 'object' || error === null) return false
+  const record = error as Record<string, unknown>
+  return record.code === STORE_VERSION_UNSUPPORTED
+    && typeof record.version === 'number'
+    && typeof record.source === 'string'
 }
 
 /** `meta.json` as written by this build. */

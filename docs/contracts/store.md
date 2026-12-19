@@ -1,0 +1,76 @@
+# Checkpoint store contract
+
+The boundary between the host shell and the checkpoint store. The host owns DSH
+session semantics, path roots, policy and user-facing text; the store owns the
+on-disk checkpoint format, capture, restore, retention and GC. The host reaches
+the store only through `src/store/index.ts`, and everything crossing the facade
+is plain data — no callbacks, no DSH types — so the facade is the substitution
+point for another implementation.
+
+`tests/store-boundary.test.ts` enforces the import boundary.
+
+## Surface
+
+`new SnapshotStore(root, { maxFileBytes? })` — `root` is an absolute store
+directory chosen by the host.
+
+| Method | Request | Result |
+| --- | --- | --- |
+| `loadSession` | `{ id, version, messageIds }`, `{ force? }` | `{ warnings }` |
+| `createCheckpoints` | `sessionId`, `sessionVersion`, `messageIds` | `{ warnings }` |
+| `captureFirstTouch` | `sessionId`, `path` | `{ recorded, warnings }` |
+| `abandonCurrent` | `sessionId` | — |
+| `preview` | `sessionId`, `messageId` | `{ files, skipped, noCheckpoint }` |
+| `restoreAfter` | `sessionId`, `messageId` | `{ restored, deleted, skipped, failed, noCheckpoint }` |
+| `pruneStale` | `{ keepActiveId?, maxAgeDays, dryRun? }` | `PruneStaleReport` |
+| `readStoreVersion` | `sessionId` | store version or `null` |
+
+Inspection helpers: `isLoaded(sessionId)`, `exists(path)`.
+`session.version` is the host's session format, an opaque number to the store.
+`maxFileBytes` is the per-file cap (`0` disables it); retention stays at 100
+manifests per session.
+
+## State
+
+- `loadSession` must precede `createCheckpoints`, `captureFirstTouch`, `preview`
+  and `restoreAfter`; calling those earlier is caller misuse and throws.
+- Loading reconciles meta, drops corrupt/orphan manifests, retains the window
+  and GCs. A store newer than this build marks the session unavailable;
+  `createCheckpoints`, `captureFirstTouch`, `preview` and `restoreAfter` then
+  fail with the unsupported-version error, while the conversation rewind keeps
+  working.
+- `createCheckpoints` makes the batch's last message current, `captureFirstTouch`
+  adds the pre-touch row to the current manifest, and `abandonCurrent` drops the
+  current reference without touching disk.
+- Mutations of one session are serialized inside the store. `restoreAfter`
+  plans and applies under one lock; a per-file failure is reported in `failed`
+  and does not abort the pass.
+- Crash states are part of the contract: leftover `*.tmp` files and orphan
+  version files are inert and reclaimed by GC on load; a leftover restore temp
+  is ignored and replaced by the next restore.
+
+## Wire rules
+
+- **Ordering** — path lists (`preview`, `restoreAfter`) and the checkpoint
+  tie-break sort by UTF-8 bytes, never locale collation.
+- **Warnings** — `{ code, subject, detail? }` with the stable codes
+  `legacy-data-ignored`, `meta-missing`, `meta-corrupt`, `store-too-new`,
+  `store-format-unsupported`, `session-format-mismatch`, `checkpoint-corrupt`,
+  `gc-failed`, `probe-failed`, `no-location-pin`, `copy-failed`,
+  `remove-failed`. The store never returns localized text; the host renders it
+  with `formatStoreWarning` (`src/store-warnings.ts`).
+- **Errors** — a newer store throws `UnknownStoreVersionError` with
+  `code: 'store-version-unsupported'`, `version` and `source`; the host tests it
+  with `isUnknownStoreVersionError` (by code/version/source shape, not class
+  identity). Other
+  failures are plain `Error`; per-file restore failures carry the raw message.
+- **Disk** — every mutation goes through the store; the on-disk format is v3 and
+  is specified in [the format doc](../format.md).
+
+## Conformance
+
+- `tests/checkpoint-store.test.ts`, `tests/checkpoint-restore.test.ts` — store
+  behavior, retention, fail-closed metadata, crash states.
+- `tests/store-fixture.test.ts` with `tests/fixtures/store-v3/` — reading and
+  planning a v3 fixture; the compatibility oracle for a reimplementation.
+- `tests/store-boundary.test.ts` — the host/store import boundary.

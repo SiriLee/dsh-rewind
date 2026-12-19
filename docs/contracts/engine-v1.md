@@ -83,7 +83,7 @@ POST /api/dsh-rewind/v1/preview
 | `headSeq` | The last event seq in the session. The caller returns it unchanged at commit as the "this is the state I saw" binding. |
 | `withdraw` | The content the rewind would withdraw. `attachments` is always an array, may be empty, and passes through the host message's non-text content blocks unchanged. |
 | `files.available` | Whether the file effect can run for this target. When `false`, only `reason` is present. |
-| `files.changes` | Disk changes the commit would apply, sorted by path. `restore` writes the checkpoint content back; `delete` removes a file created after the target. |
+| `files.changes` | Disk changes the commit would apply, sorted by path (UTF-8 byte order). `restore` writes the checkpoint content back; `delete` removes a file created after the target. |
 | `files.skipped` | Paths the file effect leaves alone, with a reason. A hint, not a failure. |
 
 **Availability reasons** (`files.available: false`):

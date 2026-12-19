@@ -22,13 +22,15 @@ src/index.ts            host plugin: v1 routes + checkpoint pipeline + automatic
 src/engine.ts           host-internal preview/commit operations behind the v1 routes
 src/marker.ts           rewind-marker content + source constants
 src/rewind.ts           pure planning: target resolution, surface range, candidate listing
-src/snapshot.ts         checkpoint store: dense manifests, first-touch capture,
+src/store/index.ts      checkpoint store facade (the host imports only this)
+src/store/store.ts      checkpoint store: dense manifests, first-touch capture,
                         restore/preview, retention/GC, stale-session sweep
-src/snapshot-format.ts  durable format: naming, meta/checkpoint codecs,
+src/store/format.ts     durable format: naming, meta/checkpoint codecs,
                         structural validation
-src/snapshot-fs.ts      filesystem primitives: atomic JSON, streaming compares,
+src/store/fs.ts         filesystem primitives: atomic JSON, streaming compares,
                         location pin, unsafe-target rejection
 src/snapshot-cleanup.ts cleanup policy + auto-sweep
+src/store-warnings.ts  host rendering of store warning codes
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
 src/client/command-takeover.ts  command-face takeover service (ctx.dshRewind.commands)
 src/client/button-face.ts  button-face takeover service (ctx.dshRewind.buttons)
@@ -74,10 +76,13 @@ Two dependency rules keep the design testable:
 1. **`rewind.ts` is pure** — no I/O, no `Session` dependency; everything
    derives from the event log + ordered surface, so the whole planning layer
    is unit-testable without a host.
-2. **`snapshot.ts` is host-independent** — it talks to the disk through
-   `snapshot-fs.ts` (plain `node:fs` primitives and a test-only restore-rename
-   hook), and the on-disk shape lives in `snapshot-format.ts`, so the store is
-   testable without the harness and the format is testable without the store.
+2. **`src/store/` is host-independent** — the host reaches it only through
+   `src/store/index.ts` and hands in the root, session facts and limits as plain
+   arguments. It talks to the disk through `fs.ts` (plain `node:fs` primitives),
+   and the on-disk shape lives in `format.ts`, so the store is testable without
+   the harness and the format is testable without the store;
+   `tests/store-boundary.test.ts` enforces the import boundary. The command/type
+   contract is in [the store contract](contracts/store.md).
 
 ## Rewind pipeline
 

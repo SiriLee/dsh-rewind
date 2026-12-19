@@ -36,7 +36,7 @@ npm run verify:host    # end-to-end host verification (full check suite)
 - Commit messages use conventional commits with **English** subjects
   (`feat` / `fix` / `docs` / `test` / `refactor` / `chore` / …). Code comments
   are written in English.
-- Keep `rewind.ts` pure and `snapshot.ts` host-independent — if a change needs
+- Keep `rewind.ts` pure and `src/store/` host-independent — if a change needs
   I/O or harness types in the planning layer, that is a design smell.
 
 ## Documentation rules
@@ -60,8 +60,9 @@ npm run verify:host    # end-to-end host verification (full check suite)
 ## Testing expectations
 
 - Pure planning (`rewind.ts`, `hidden.ts`) → unit tests in `tests/`.
-- Store behavior (`snapshot.ts`) → `tests/checkpoint-store.test.ts` and
-  `tests/checkpoint-restore.test.ts`, plus
+- Store behavior (`src/store/store.ts`) → `tests/checkpoint-store.test.ts` and
+  `tests/checkpoint-restore.test.ts`, plus `tests/store-fixture.test.ts` (v3
+  fixture), `tests/store-boundary.test.ts` (import boundary) and
   `tests/lifecycle-roundtrip.test.ts`; `scripts/verify-host.mjs` drives the
   built plugin end to end (pre-step manifests, first touch, restore).
 - Harness interaction → the compatibility suites
