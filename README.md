@@ -167,16 +167,19 @@ This plugin only appends rewind-marker events to the session log; it never delet
 
 ## Development
 
+Building the checkpoint store requires Rust stable with `rustfmt`.
+
 ```sh
 npm install            # devDeps from the npm registry
-npm run check          # one-shot full gate: typecheck + build + test + verify:host + pack --dry-run
+npm run build:native   # cargo: current platform addon into native/prebuilds/
+npm run build          # esbuild host/client + declarations, stages native addons into lib/
+npm run check          # full gate: Rust format + typecheck + build + test + verify:host + pack check
 npm run typecheck      # tsc on all three surfaces (host + client + client-test)
-npm test               # vitest: all unit and compatibility suites
-npm run build          # esbuild: lib/index.js (host ESM) + lib/client.js (loader closure) + .d.ts
+npm test               # vitest: all unit and compatibility suites (needs built lib/native)
 node scripts/verify-host.mjs   # end-to-end verification of the built artifact
 ```
 
-`prepack` runs the full build, so `npm pack` / `npm publish` always ship a complete `lib/`. Install from npm or a packed tarball — a git checkout has no built `lib/`.
+`prepack` verifies the native target set and runs the build. Install from npm or a packed tarball — a git checkout has no built `lib/`.
 
 Maintainers: the source layout and architecture are in [docs/architecture.md](docs/architecture.md); the harness interface reference is in [docs/harness-reference.md](docs/harness-reference.md).
 

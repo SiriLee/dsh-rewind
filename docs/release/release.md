@@ -10,6 +10,8 @@ npm login
 npm publish --access public
 ```
 
+The local publish requires the native prebuilds under `native/prebuilds/`.
+
 - If prompted for `EOTP`: complete the browser auth link the CLI prints, or
   retry with a 6-digit code — `npm publish --otp=<code>`.
 - The first version carries no provenance (local path) — acceptable; every CI
@@ -53,14 +55,14 @@ Each release is `git push <branch>` followed by `git push <branch> --tags`.
 - The release commit carries **both the version bump and the finished release
   notes** (rename `## [Unreleased]` to the version block;
   [`notes-template.md`](notes-template.md) has the format).
-- The workflow verifies the tag matches `package.json`, runs typecheck + tests +
-  a full build + artifact verification, publishes with `--provenance` (Sigstore)
-  to the version-derived dist-tag, and creates a GitHub Release. It is
-  **idempotent** — an already published version is skipped.
-- CI (`.github/workflows/ci.yml`) runs `npm run check` — typecheck + tests +
-  build + artifact verification + a `npm pack --dry-run` — on every push / PR
-  across the CI Node matrix; the tarball layout is guarded by
-  `tests/package-layout.test.ts`.
+- The workflow verifies the tag matches `package.json`, builds and tests the
+  native targets in [platforms.json](../../platforms.json), verifies the
+  complete set, runs typecheck + tests + the JS build, publishes with
+  `--provenance` (Sigstore) to the version-derived dist-tag, and creates a
+  GitHub Release. It is **idempotent** — an already published version is skipped.
+- CI (`.github/workflows/ci.yml`) runs `npm run check` (including Rust format and
+  native build) on pushes to `main` and pull requests across the CI Node matrix;
+  the tarball layout is guarded by `tests/package-layout.test.ts`.
 - The GitHub Release body is **that block**, extracted by
   `node scripts/changelog-extract.mjs <tag>` and attached with `--notes-file`
   (`--latest` / `--prerelease` per version). The extraction runs **before** the npm

@@ -7,7 +7,8 @@ the store only through `src/store/index.ts`, and everything crossing the facade
 is plain data — no callbacks, no DSH types — so the facade is the substitution
 point for another implementation.
 
-`tests/store-boundary.test.ts` enforces the import boundary.
+`tests/store-boundary.test.ts` enforces the boundary for both the facade and
+the native crate.
 
 ## Surface
 
@@ -73,4 +74,4 @@ manifests per session.
   behavior, retention, fail-closed metadata, crash states.
 - `tests/store-fixture.test.ts` with `tests/fixtures/store-v3/` — reading and
   planning a v3 fixture; the compatibility oracle for a reimplementation.
-- `tests/store-boundary.test.ts` — the host/store import boundary.
+- `tests/store-boundary.test.ts` — the host/store boundary.

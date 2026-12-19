@@ -1,11 +1,11 @@
 # Durable format
 
 The on-disk format of the dsh-rewind checkpoint store, pinned as a spec. The
-implementation is `src/store/format.ts` (naming and codecs), `src/store/store.ts`
-(lifecycle) and `src/store/fs.ts` (byte-level guarantees); this document is
-the reference for what readers may rely on and what a future incompatible change
-must do. If the code and this spec disagree, the code wins and this spec is a
-bug.
+implementation is the Rust core under `native/store/src/` (`format.rs` naming
+and codecs, `store.rs` lifecycle, `fs.rs` byte-level guarantees); this document
+is the reference for what readers may rely on and what a future incompatible
+change must do. If the code and this spec disagree, the code wins and this spec
+is a bug.
 
 ## State root
 

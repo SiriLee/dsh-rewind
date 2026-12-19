@@ -296,7 +296,7 @@ is a valid target: the operation withdraws the message itself.
 - A file over the per-file cap is not restored and enters
   `skipped: oversized`; `preview` already shows it.
 - After a restore the host's filesystem-observation cache is re-synced, because
-  the restore writes through plain host filesystem calls.
+  the restore writes through host filesystem calls.
 
 ### 7.4 Binding and concurrency
 

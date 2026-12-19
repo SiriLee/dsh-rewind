@@ -23,12 +23,11 @@ src/engine.ts           host-internal preview/commit operations behind the v1 ro
 src/marker.ts           rewind-marker content + source constants
 src/rewind.ts           pure planning: target resolution, surface range, candidate listing
 src/store/index.ts      checkpoint store facade (the host imports only this)
-src/store/store.ts      checkpoint store: dense manifests, first-touch capture,
-                        restore/preview, retention/GC, stale-session sweep
-src/store/format.ts     durable format: naming, meta/checkpoint codecs,
-                        structural validation
-src/store/fs.ts         filesystem primitives: atomic JSON, streaming compares,
-                        location pin, unsafe-target rejection
+src/store/contract.ts   public store types, warning codes and errors
+src/store/rust.ts       JS shell for the Rust core: target loader + error mapping
+native/store/src/       Rust Node-API core: format.rs (naming/codecs),
+                        fs.rs (disk primitives), store.rs (lifecycle/GC/sweep),
+                        lib.rs (Node-API boundary)
 src/snapshot-cleanup.ts cleanup policy + auto-sweep
 src/store-warnings.ts  host rendering of store warning codes
 src/client/index.ts     client entry: /rewind + /undo commands, mounts, locale, teardown
@@ -57,7 +56,8 @@ src/client/locales.ts   per-language copy registry (LocaleNamespaceMap)
 src/client/styles.ts    injected styles (dsh design tokens)
 src/client/build-info.ts  client build identity (__DSH_REWIND_VERSION__ / __DSH_REWIND_BUILD__)
 src/client/log.ts       client logger (namespaced, dsh-rewind.debug-gated)
-scripts/build.mjs       esbuild: lib/index.js (host ESM) + lib/client.js (loader closure) + .d.ts
+scripts/build.mjs       esbuild host/client + declarations; stages lib/native/
+scripts/build-native.mjs  cargo build of the current platform into native/prebuilds/
 scripts/update-badge.mjs       regenerate the tests badge (CI only)
 scripts/verify-host.mjs end-to-end host verification (checkpoint pipeline + restore)
 scripts/session-decode.mjs / session-encode.mjs  `.jsonl.zstd` codec (test fixtures)
@@ -76,13 +76,12 @@ Two dependency rules keep the design testable:
 1. **`rewind.ts` is pure** — no I/O, no `Session` dependency; everything
    derives from the event log + ordered surface, so the whole planning layer
    is unit-testable without a host.
-2. **`src/store/` is host-independent** — the host reaches it only through
+2. **The store is host-independent** — the host reaches it only through
    `src/store/index.ts` and hands in the root, session facts and limits as plain
-   arguments. It talks to the disk through `fs.ts` (plain `node:fs` primitives),
-   and the on-disk shape lives in `format.ts`, so the store is testable without
-   the harness and the format is testable without the store;
-   `tests/store-boundary.test.ts` enforces the import boundary. The command/type
-   contract is in [the store contract](contracts/store.md).
+   arguments. The facade loads a Rust Node-API core under `native/store/` that
+   depends on neither DSH nor cordis; `tests/store-boundary.test.ts` enforces
+   this boundary. The command/type contract is in
+   [the store contract](contracts/store.md).
 
 ## Rewind pipeline
 

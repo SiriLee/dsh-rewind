@@ -87,7 +87,7 @@ paged route exists only on the Remote surface. **Impact:** none — the plugin
 reads through `readEvents()` and adds no index. **Stance:** none.
 
 **U5 · Plugin design — external-editor write, not a limitation.**
-A restore writes through plain `node:fs` with the host user's existing
+A restore writes through the host filesystem with the host user's existing
 authority: the plugin is an external editor of the workspace, not the model's
 tool path, so that is the correct primitive, not a missing host API. A
 host with the observation policy enabled is kept current, best-effort, by

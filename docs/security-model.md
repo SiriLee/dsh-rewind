@@ -12,8 +12,7 @@ document describes the guarantees behind that policy.
 ## Trusted boundary
 
 The plugin runs in the DSH host process and therefore holds the host user's
-filesystem authority — it reads and writes files with plain `node:fs`. The
-following are treated as **untrusted inputs**:
+filesystem authority. The following are treated as **untrusted inputs**:
 
 - **Model arguments** — the paths and patch text of file-mutation tool calls
   (they name the paths the checkpoint store records).
