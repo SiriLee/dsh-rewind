@@ -26,7 +26,7 @@
 - `src/snapshot-cleanup.ts` — cleanup policy and auto-sweep.
 - `src/client/` — client plugin: `/rewind` and `/undo` commands, ↶ button, mode
   popover, hidden-span computation.
-- `scripts/` — build, badge, host verification, session codec.
+- `scripts/` — build, host verification, session codec.
 - `tests/` — vitest suites (rewind / checkpoint / client / lifecycle).
 - `docs/` — `compat/`, `release/`, plus the design, format and interface docs.
 - Full source layout: `docs/architecture.md`; DSH interfaces:

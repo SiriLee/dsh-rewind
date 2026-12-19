@@ -58,7 +58,7 @@ src/client/build-info.ts  client build identity (__DSH_REWIND_VERSION__ / __DSH_
 src/client/log.ts       client logger (namespaced, dsh-rewind.debug-gated)
 scripts/build.mjs       esbuild host/client + declarations; stages lib/native/
 scripts/build-native.mjs  cargo build of the current platform into native/prebuilds/
-scripts/update-badge.mjs       regenerate the tests badge (CI only)
+scripts/verify-ci-platforms.mjs  verify the CI platform matrix matches platforms.json
 scripts/verify-host.mjs end-to-end host verification (checkpoint pipeline + restore)
 scripts/session-decode.mjs / session-encode.mjs  `.jsonl.zstd` codec (test fixtures)
 tests/                  vitest suites (rewind / checkpoint / client / lifecycle / compatibility)

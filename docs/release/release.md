@@ -60,9 +60,10 @@ Each release is `git push <branch>` followed by `git push <branch> --tags`.
   complete set, runs typecheck + tests + the JS build, publishes with
   `--provenance` (Sigstore) to the version-derived dist-tag, and creates a
   GitHub Release. It is **idempotent** — an already published version is skipped.
-- CI (`.github/workflows/ci.yml`) runs `npm run check` (including Rust format/lint
-  and native build) on pushes to `main` and pull requests across the CI Node
-  matrix; the tarball layout is guarded by `tests/package-layout.test.ts`.
+- CI (`.github/workflows/ci.yml`) runs the full `npm run check` gate on Ubuntu
+  across the CI Node matrix, and builds and tests the native addon on the other
+  supported platforms; the tarball layout is guarded by
+  `tests/package-layout.test.ts`.
 - The GitHub Release body is **that block**, extracted by
   `node scripts/changelog-extract.mjs <tag>` and attached with `--notes-file`
   (`--latest` / `--prerelease` per version). The extraction runs **before** the npm

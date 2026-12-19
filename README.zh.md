@@ -6,7 +6,7 @@ DeepSeek Harness 插件：**就地回退对话到任意更早的用户消息**�
 
 [![npm version](https://img.shields.io/npm/v/dsh-rewind-plugin.svg)](https://www.npmjs.com/package/dsh-rewind-plugin)
 [![npm downloads](https://img.shields.io/npm/dt/dsh-rewind-plugin.svg)](https://www.npmjs.com/package/dsh-rewind-plugin)
-[![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FSiriLee%2Fdb3b9260351c2b26eb3d201c2ed29df1%2Fraw%2Fbadge.json)](https://github.com/SiriLee/dsh-rewind/actions/workflows/ci.yml)
+[![CI](https://github.com/SiriLee/dsh-rewind/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SiriLee/dsh-rewind/actions/workflows/ci.yml)
 
 ![回退到更早的消息，可选一并还原文件](docs/preview.zh.svg)
 
