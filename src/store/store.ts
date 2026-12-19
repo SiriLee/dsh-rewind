@@ -164,18 +164,13 @@ export class SnapshotStore {
   }
 
   /** Absolute path of one session's store directory. */
-  sessionDir(sessionId: string): string {
+  private sessionDir(sessionId: string): string {
     return join(this.root, safeSessionId(sessionId))
   }
 
   /** True when `size` is over the per-file cap. */
-  isOverFileCap(size: number | undefined): boolean {
+  private isOverFileCap(size: number | undefined): boolean {
     return this.maxFileBytes > 0 && size !== undefined && size > this.maxFileBytes
-  }
-
-  /** The cap in force, for reporting (0 = unlimited). */
-  get fileCapBytes(): number {
-    return this.maxFileBytes
   }
 
   /** Whether this store has already loaded `sessionId`. */

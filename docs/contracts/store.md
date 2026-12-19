@@ -25,7 +25,7 @@ directory chosen by the host.
 | `pruneStale` | `{ keepActiveId?, maxAgeDays, dryRun? }` | `PruneStaleReport` |
 | `readStoreVersion` | `sessionId` | store version or `null` |
 
-Inspection helpers: `isLoaded(sessionId)`, `exists(path)`, `sessionDir(sessionId)`.
+Inspection helpers: `isLoaded(sessionId)`, `exists(path)`.
 `session.version` is the host's session format, an opaque number to the store.
 `maxFileBytes` is the per-file cap (`0` disables it); retention stays at 100
 manifests per session.
