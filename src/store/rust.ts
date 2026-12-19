@@ -18,6 +18,7 @@ import {
   type FileImpact,
   type PruneStaleReport,
   type RestoreOutcome,
+  type SkippedPath,
   type SnapshotStoreOptions,
   type StoreSession,
   type StoreWarning,
@@ -143,7 +144,7 @@ export class SnapshotStore {
 
   async preview(sessionId: string, messageId: string): Promise<{
     readonly files: readonly FileImpact[]
-    readonly skipped: readonly { readonly path: string; readonly reason: 'oversized' | 'unsafe' | 'parent' | 'missing' }[]
+    readonly skipped: readonly SkippedPath[]
     readonly noCheckpoint: boolean
   }> {
     return decode(await this.native.preview(sessionId, messageId))

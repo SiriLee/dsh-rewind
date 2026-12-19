@@ -18,7 +18,7 @@
  * a denied call records nothing. Versions live as shared raw byte files; a
  * rewind reconciles the target manifest against the live disk and applies
  * per-file atomic replaces/deletes. The store keeps the newest 100 manifests
- * per session and survives a host restart. See `src/store/store.ts`.
+ * per session and survives a host restart. See `src/store/index.ts`.
  *
  * @module dsh-rewind
  */
