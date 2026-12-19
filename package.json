@@ -73,7 +73,8 @@
     "verify:previews": "node scripts/verify-preview-assets.mjs",
     "verify:prebuilds": "node scripts/verify-native-prebuilds.mjs",
     "verify:native-format": "cargo fmt --manifest-path native/store/Cargo.toml -- --check",
-    "check": "npm run verify:native-format && npm run typecheck && npm run build:native && npm run build && npm test && node scripts/verify-host.mjs && npm pack --dry-run --ignore-scripts",
+    "verify:native-lint": "cargo clippy --manifest-path native/store/Cargo.toml --lib -- -D warnings",
+    "check": "npm run verify:native-format && npm run verify:native-lint && npm run typecheck && npm run build:native && npm run build && npm test && node scripts/verify-host.mjs && npm pack --dry-run --ignore-scripts",
     "check:prebuilt": "npm run typecheck && npm run build && npm test && node scripts/verify-host.mjs && npm pack --dry-run --ignore-scripts",
     "prepack": "npm run verify:prebuilds && npm run build"
   },

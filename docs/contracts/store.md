@@ -63,8 +63,8 @@ manifests per session.
 - **Errors** — a newer store throws `UnknownStoreVersionError` with
   `code: 'store-version-unsupported'`, `version` and `source`; the host tests it
   with `isUnknownStoreVersionError` (by code/version/source shape, not class
-  identity). Other
-  failures are plain `Error`; per-file restore failures carry the raw message.
+  identity). Other failures are plain `Error` (only `message` is stable);
+  per-file restore failures carry the raw message.
 - **Disk** — every mutation goes through the store; the on-disk format is v3 and
   is specified in [the format doc](../format.md).
 

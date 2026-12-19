@@ -36,20 +36,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Prepare native matrix
+    runs-on: ubuntu-latest
+    outputs:
+      linux: ${{ steps.matrix.outputs.linux }}
+      native: ${{ steps.matrix.outputs.native }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - id: matrix
+        run: node scripts/platforms-matrix.mjs >> "$GITHUB_OUTPUT"
+
   build-linux:
     name: Native addon (${{ matrix.target }})
+    needs: prepare
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x64
-            runner: ubuntu-latest
-            image: quay.io/pypi/manylinux_2_28_x86_64
-          - target: linux-arm64
-            runner: ubuntu-24.04-arm
-            image: quay.io/pypi/manylinux_2_28_aarch64
+        include: ${{ fromJSON(needs.prepare.outputs.linux) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -63,7 +74,8 @@ jobs:
       - name: Build addon for the glibc 2.28 baseline
         env:
           TARGET: ${{ matrix.target }}
-          IMAGE: ${{ matrix.image }}
+          IMAGE: ${{ matrix.container }}
+          ARTIFACT: ${{ matrix.artifact }}
         run: |
           set -euo pipefail
           mkdir -p "native/prebuilds/${TARGET}"
@@ -73,6 +85,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             -e TARGET="$TARGET" \
+            -e ARTIFACT="$ARTIFACT" \
             -e HOST_UID="$HOST_UID" \
             -e HOST_GID="$HOST_GID" \
             -e CARGO_HOME=/tmp/cargo \
@@ -86,7 +99,7 @@ jobs:
               . /tmp/cargo/env
               cargo build --release --locked --manifest-path native/store/Cargo.toml
               mkdir -p "native/prebuilds/$TARGET"
-              cp /tmp/target/release/libdsh_rewind_store.so "native/prebuilds/$TARGET/store.node"
+              cp "/tmp/target/release/$ARTIFACT" "native/prebuilds/$TARGET/store.node"
               chown -R "$HOST_UID:$HOST_GID" native/prebuilds
             '
 
@@ -101,18 +114,15 @@ jobs:
 
   build-native:
     name: Native addon (${{ matrix.target }})
+    needs: prepare
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    env:
+      TARGET: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: macos-arm64
-            runner: macos-latest
-          - target: macos-x64
-            runner: macos-15-intel
-          - target: win-x64
-            runner: windows-latest
+        include: ${{ fromJSON(needs.prepare.outputs.native) }}
     steps:
       - uses: actions/checkout@v5
 

@@ -237,7 +237,7 @@ pub fn mode_of(metadata: &Metadata) -> u32 {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        (metadata.permissions().mode() & 0o7777) as u32
+        metadata.permissions().mode() & 0o7777
     }
     #[cfg(windows)]
     {

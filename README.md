@@ -167,13 +167,13 @@ This plugin only appends rewind-marker events to the session log; it never delet
 
 ## Development
 
-Building the checkpoint store requires Rust stable with `rustfmt`.
+Building the checkpoint store requires Rust stable with `rustfmt` and `clippy`.
 
 ```sh
 npm install            # devDeps from the npm registry
 npm run build:native   # cargo: current platform addon into native/prebuilds/
 npm run build          # esbuild host/client + declarations, stages native addons into lib/
-npm run check          # full gate: Rust format + typecheck + build + test + verify:host + pack check
+npm run check          # full gate: Rust format/lint + typecheck + build + test + verify:host + pack check
 npm run typecheck      # tsc on all three surfaces (host + client + client-test)
 npm test               # vitest: all unit and compatibility suites (needs built lib/native)
 node scripts/verify-host.mjs   # end-to-end verification of the built artifact

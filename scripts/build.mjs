@@ -23,28 +23,10 @@ import { build } from 'esbuild'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import { ROOT, currentTarget } from './platforms.mjs'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
-
-function currentNativeTarget() {
-  switch (`${process.platform}-${process.arch}`) {
-    case 'linux-x64':
-      return 'linux-x64'
-    case 'linux-arm64':
-      return 'linux-arm64'
-    case 'darwin-arm64':
-      return 'macos-arm64'
-    case 'darwin-x64':
-      return 'macos-x64'
-    case 'win32-x64':
-      return 'win-x64'
-    default:
-      throw new Error(`unsupported native target: ${process.platform}-${process.arch}`)
-  }
-}
 
 /** Recursively list the client half's source files (the bundle's real inputs). */
 async function listClientSources(dir, out = []) {
@@ -150,9 +132,9 @@ for (const entry of nativeTargets) {
 if (nativeCount === 0) {
   throw new Error('native checkpoint store addon missing: run npm run build:native first')
 }
-const currentTarget = currentNativeTarget()
-if (!copiedTargets.has(currentTarget)) {
-  throw new Error(`native checkpoint store addon missing for current target ${currentTarget}: run npm run build:native first`)
+const target = currentTarget()
+if (!copiedTargets.has(target)) {
+  throw new Error(`native checkpoint store addon missing for current target ${target}: run npm run build:native first`)
 }
 
 // ---- smoke checks ----

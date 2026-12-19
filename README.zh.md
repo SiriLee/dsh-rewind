@@ -167,13 +167,13 @@ dsh-rewind 提供这份契约。第三方 DSH 插件可将 dsh-rewind 作为回�
 
 ## 开发
 
-构建检查点存储需要 Rust stable 和 `rustfmt`。
+构建检查点存储需要 Rust stable、`rustfmt` 和 `clippy`。
 
 ```sh
 npm install            # devDeps 来自 npm registry
 npm run build:native   # cargo：当前平台 addon 写入 native/prebuilds/
 npm run build          # esbuild host/client + 声明，并将原生 addon 放入 lib/
-npm run check          # 全检：Rust 格式 + typecheck + build + test + verify:host + 打包检查
+npm run check          # 全检：Rust 格式/lint + typecheck + build + test + verify:host + 打包检查
 npm run typecheck      # tsc 三面编译（host + client + client-test）
 npm test               # vitest：全部单元与兼容性测试套件（需已构建 lib/native）
 node scripts/verify-host.mjs   # 端到端验证构建产物

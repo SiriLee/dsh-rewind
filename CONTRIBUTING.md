@@ -15,7 +15,7 @@ first), and the docs live under `docs/` with an index in `docs/README.md`.
 ## Prerequisites
 
 - Node.js and npm (use a Node version supported by the target DSH release).
-- Rust stable with `rustfmt` for the native checkpoint store.
+- Rust stable with `rustfmt` and `clippy` for the native checkpoint store.
 
 ## Setup and commands
 
@@ -23,7 +23,7 @@ first), and the docs live under `docs/` with an index in `docs/README.md`.
 npm install            # devDeps from the npm registry
 npm run build:native   # cargo: current platform addon into native/prebuilds/
 npm run build          # esbuild host/client + declarations, stages native addons into lib/
-npm run check          # full gate: Rust format + typecheck + build + test + verify:host + pack check
+npm run check          # full gate: Rust format/lint + typecheck + build + test + verify:host + pack check
 npm run typecheck      # tsc --noEmit (host / client / client-test)
 npm test               # vitest: unit + compatibility suites (needs built lib/native)
 npm run verify:host    # end-to-end host verification (full check suite)
