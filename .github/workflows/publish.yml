@@ -80,11 +80,11 @@ jobs:
             -e CARGO_TARGET_DIR=/tmp/target \
             "$IMAGE" \
             bash -lc '
-              set -e
+              set -euo pipefail
               command -v curl >/dev/null 2>&1 || dnf install -y curl
               curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable >/dev/null
               . /tmp/cargo/env
-              cargo build --release --manifest-path native/store/Cargo.toml
+              cargo build --release --locked --manifest-path native/store/Cargo.toml
               mkdir -p "native/prebuilds/$TARGET"
               cp /tmp/target/release/libdsh_rewind_store.so "native/prebuilds/$TARGET/store.node"
               chown -R "$HOST_UID:$HOST_GID" native/prebuilds

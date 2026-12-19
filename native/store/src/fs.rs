@@ -310,38 +310,36 @@ pub fn now_ms() -> f64 {
     }
 }
 
-fn visit_dir_size(current: &Path, size: &mut u64, last_active_ms: &mut f64) {
-    let metadata = match fs::symlink_metadata(current) {
-        Ok(metadata) => metadata,
-        Err(_) => return,
-    };
-    if let Ok(modified) = metadata.modified() {
-        let modified_ms = system_time_ms(modified);
-        if modified_ms > *last_active_ms {
-            *last_active_ms = modified_ms;
-        }
-    }
-    if !metadata.is_dir() {
-        *size = size.saturating_add(metadata.len());
-        return;
-    }
-    let entries = match fs::read_dir(current) {
-        Ok(entries) => entries,
-        Err(_) => return,
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        if name.to_string_lossy().ends_with(".tmp") {
-            continue;
-        }
-        visit_dir_size(&entry.path(), size, last_active_ms);
-    }
-}
-
 pub fn dir_size_and_last_active(dir: &Path) -> (u64, f64) {
     let mut size = 0u64;
     let mut last_active_ms = 0.0f64;
-    visit_dir_size(dir, &mut size, &mut last_active_ms);
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(current) = stack.pop() {
+        let metadata = match fs::symlink_metadata(&current) {
+            Ok(metadata) => metadata,
+            Err(_) => continue,
+        };
+        if let Ok(modified) = metadata.modified() {
+            let modified_ms = system_time_ms(modified);
+            if modified_ms > last_active_ms {
+                last_active_ms = modified_ms;
+            }
+        }
+        if !metadata.is_dir() {
+            size = size.saturating_add(metadata.len());
+            continue;
+        }
+        let entries = match fs::read_dir(&current) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().ends_with(".tmp") {
+                continue;
+            }
+            stack.push(entry.path());
+        }
+    }
     (size, last_active_ms)
 }
 

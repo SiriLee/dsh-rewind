@@ -35,7 +35,7 @@ function artifactName() {
 }
 
 const target = targetName()
-execFileSync('cargo', ['build', '--release', '--manifest-path', join(ROOT, 'native', 'store', 'Cargo.toml')], {
+execFileSync('cargo', ['build', '--release', '--locked', '--manifest-path', join(ROOT, 'native', 'store', 'Cargo.toml')], {
   cwd: ROOT,
   stdio: 'inherit',
 })
