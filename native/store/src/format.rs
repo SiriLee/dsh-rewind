@@ -1,3 +1,8 @@
+//! v3 naming, JSON codecs and structural validation.
+//!
+//! Number checks mirror JS `JSON.parse`/`Number.isSafeInteger`; id sanitization
+//! runs over UTF-16 code units so it matches the JS regex.
+
 use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -206,6 +211,7 @@ pub fn parse_checkpoint(raw: &Value) -> Option<Checkpoint> {
 }
 
 fn serialize_number<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    // Keep integer fields in JSON.stringify's decimal form (no trailing `.0`).
     if !value.is_finite() {
         return serializer.serialize_unit();
     }

@@ -6,7 +6,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -40,7 +40,10 @@ execFileSync('cargo', ['build', '--release', '--manifest-path', join(ROOT, 'nati
   stdio: 'inherit',
 })
 
-const source = join(ROOT, 'native', 'store', 'target', 'release', artifactName())
+const targetDir = process.env.CARGO_TARGET_DIR
+  ? resolve(ROOT, process.env.CARGO_TARGET_DIR)
+  : join(ROOT, 'native', 'store', 'target')
+const source = join(targetDir, 'release', artifactName())
 const destinationDir = join(ROOT, 'native', 'prebuilds', target)
 await mkdir(destinationDir, { recursive: true })
 await copyFile(source, join(destinationDir, 'store.node'))

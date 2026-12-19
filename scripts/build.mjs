@@ -29,6 +29,23 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
 
+function currentNativeTarget() {
+  switch (`${process.platform}-${process.arch}`) {
+    case 'linux-x64':
+      return 'linux-x64'
+    case 'linux-arm64':
+      return 'linux-arm64'
+    case 'darwin-arm64':
+      return 'macos-arm64'
+    case 'darwin-x64':
+      return 'macos-x64'
+    case 'win32-x64':
+      return 'win-x64'
+    default:
+      throw new Error(`unsupported native target: ${process.platform}-${process.arch}`)
+  }
+}
+
 /** Recursively list the client half's source files (the bundle's real inputs). */
 async function listClientSources(dir, out = []) {
   for (const ent of await readdir(dir, { withFileTypes: true })) {
@@ -116,6 +133,7 @@ await writeFile(join(ROOT, 'lib', 'client.js'), bundle)
 const prebuildsDir = join(ROOT, 'native', 'prebuilds')
 const nativeTargets = await readdir(prebuildsDir, { withFileTypes: true }).catch(() => [])
 let nativeCount = 0
+const copiedTargets = new Set()
 for (const entry of nativeTargets) {
   if (!entry.isDirectory()) continue
   const source = join(prebuildsDir, entry.name, 'store.node')
@@ -124,12 +142,17 @@ for (const entry of nativeTargets) {
     await mkdir(destinationDir, { recursive: true })
     await copyFile(source, join(destinationDir, 'store.node'))
     nativeCount++
+    copiedTargets.add(entry.name)
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error
   }
 }
 if (nativeCount === 0) {
   throw new Error('native checkpoint store addon missing: run npm run build:native first')
+}
+const currentTarget = currentNativeTarget()
+if (!copiedTargets.has(currentTarget)) {
+  throw new Error(`native checkpoint store addon missing for current target ${currentTarget}: run npm run build:native first`)
 }
 
 // ---- smoke checks ----

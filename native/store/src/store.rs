@@ -1,3 +1,9 @@
+//! Checkpoint store state machine.
+//!
+//! Each session owns a mutex held for a whole operation, so restore planning
+//! and apply run under one lock. `loaded` is atomic because `isLoaded` is a
+//! synchronous query that must not wait on I/O.
+
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
@@ -240,7 +246,7 @@ fn warning(code: WarningCode, subject: impl Into<String>, detail: Option<String>
     }
 }
 
-fn unsupported_message(version: u64, source: &str) -> String {
+pub(crate) fn unsupported_message(version: u64, source: &str) -> String {
     format!("checkpoint store version {version} is newer than this plugin understands ({source})")
 }
 
@@ -802,14 +808,14 @@ impl StoreCore {
                 Ok(json) => json,
                 Err(error) => {
                     for checkpoint in &created {
-                        let _ = remove_file_force(&checkpoint.file);
+                        remove_file_force(&checkpoint.file)?;
                     }
                     return Err(error.into());
                 }
             };
             if let Err(error) = write_json_atomic(&file, &json) {
                 for checkpoint in &created {
-                    let _ = remove_file_force(&checkpoint.file);
+                    remove_file_force(&checkpoint.file)?;
                 }
                 return Err(error.into());
             }
@@ -1320,11 +1326,10 @@ impl StoreCore {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let full = self.root.join(&name);
-            let metadata = match fs::symlink_metadata(&full) {
-                Ok(metadata) if metadata.is_dir() => metadata,
+            match fs::symlink_metadata(&full) {
+                Ok(metadata) if metadata.is_dir() => {}
                 _ => continue,
-            };
-            let _ = metadata;
+            }
             scanned += 1;
             if keep_active_id.is_some_and(|active| safe_session_id(active) == name) {
                 skipped_active += 1;
@@ -1336,7 +1341,7 @@ impl StoreCore {
                 deleted += 1;
                 freed_bytes = freed_bytes.saturating_add(size);
                 if !dry_run {
-                    let _ = remove_path_force(&full, true);
+                    remove_path_force(&full, true)?;
                 }
             } else {
                 kept += 1;

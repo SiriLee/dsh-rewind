@@ -1,3 +1,9 @@
+//! Filesystem primitives.
+//!
+//! Path helpers follow Node's path rules (including Windows root-relative and
+//! verbatim prefixes). Writes remain temp+rename with no fsync, matching the
+//! store's crash model.
+
 use std::ffi::OsString;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Read, Write};
@@ -136,6 +142,8 @@ fn strip_prefix_paths(base: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 pub fn location_pin(path: &Path) -> Option<String> {
+    // Node's `realpath(dirname(path))`, falling back to the nearest surviving
+    // ancestor plus the missing segments when the directory does not exist yet.
     let dir = parent_dir(path);
     match realpath(&dir) {
         Ok(real) => return Some(path_to_string(&real)),
@@ -152,6 +160,8 @@ pub fn location_pin(path: &Path) -> Option<String> {
 }
 
 pub fn parent_still_matches(path: &Path, recorded: Option<&str>) -> bool {
+    // A missing parent chain is allowed only while recorded stays strictly
+    // inside the surviving ancestor it was pinned under.
     let Some(recorded) = recorded else {
         return false;
     };
@@ -249,13 +259,19 @@ fn file_nlink(_path: &Path, metadata: &Metadata) -> io::Result<u64> {
 
 #[cfg(windows)]
 fn file_nlink(path: &Path, _metadata: &Metadata) -> io::Result<u64> {
+    use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::Storage::FileSystem::{
-        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
     };
 
-    let file = File::open(path)?;
+    let file = OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle() as HANDLE, &mut info) };
     if ok == 0 {
@@ -288,7 +304,10 @@ pub fn system_time_ms(time: SystemTime) -> f64 {
 }
 
 pub fn now_ms() -> f64 {
-    system_time_ms(SystemTime::now())
+    match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(duration) => duration.as_millis() as f64,
+        Err(error) => -(error.duration().as_millis() as f64),
+    }
 }
 
 fn visit_dir_size(current: &Path, size: &mut u64, last_active_ms: &mut f64) {
@@ -352,10 +371,15 @@ pub fn remove_path_force(path: &Path, recursive: bool) -> io::Result<()> {
 }
 
 pub fn copy_exclusive(source: &Path, destination: &Path) -> io::Result<u64> {
+    // Node's copyFile carries the source permissions onto the destination.
     let mut input = File::open(source)?;
+    let permissions = input.metadata()?.permissions();
     let mut output = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(destination)?;
-    io::copy(&mut input, &mut output)
+    let copied = io::copy(&mut input, &mut output)?;
+    output.set_permissions(permissions)?;
+    drop(output);
+    Ok(copied)
 }

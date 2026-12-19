@@ -1,3 +1,9 @@
+//! Node-API boundary.
+//!
+//! Blocking store work runs on N-API async tasks. Every result crosses as a
+//! JSON frame (`{ok: true, value}` or `{ok: false, error}`) so the JS shell can
+//! rehydrate the contract's error classes.
+
 mod format;
 mod fs;
 mod store;
@@ -10,7 +16,7 @@ use napi::{Env, Result as NapiResult, Task};
 use napi_derive::napi;
 use serde::Serialize;
 
-use store::{StoreCore, StoreError, StoreResult};
+use store::{unsupported_message, StoreCore, StoreError, StoreResult};
 
 struct JsonTask {
     job: Option<Box<dyn FnOnce() -> String + Send>>,
@@ -58,10 +64,6 @@ struct ErrorPayload<'a> {
     version: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     source: Option<String>,
-}
-
-fn unsupported_message(version: u64, source: &str) -> String {
-    format!("checkpoint store version {version} is newer than this plugin understands ({source})")
 }
 
 fn frame<T: Serialize>(result: StoreResult<T>) -> String {
