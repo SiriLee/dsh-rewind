@@ -17,7 +17,7 @@ directory chosen by the host.
 | Method | Request | Result |
 | --- | --- | --- |
 | `loadSession` | `{ id, version, messageIds }`, `{ force? }` | `{ warnings }` |
-| `createCheckpoints` | `sessionId`, `sessionFormat`, `messageIds` | `{ warnings }` |
+| `createCheckpoints` | `sessionId`, `sessionVersion`, `messageIds` | `{ warnings }` |
 | `captureFirstTouch` | `sessionId`, `path` | `{ recorded, warnings }` |
 | `abandonCurrent` | `sessionId` | — |
 | `preview` | `sessionId`, `messageId` | `{ files, skipped, noCheckpoint }` |
@@ -32,8 +32,8 @@ manifests per session.
 
 ## State
 
-- `loadSession` must precede the per-session operations; calling them earlier
-  is caller misuse and throws.
+- `loadSession` must precede `createCheckpoints`, `captureFirstTouch`, `preview`
+  and `restoreAfter`; calling those earlier is caller misuse and throws.
 - Loading reconciles meta, drops corrupt/orphan manifests, retains the window
   and GCs. A store newer than this build marks the session unavailable;
   `createCheckpoints`, `captureFirstTouch`, `preview` and `restoreAfter` then
@@ -45,9 +45,9 @@ manifests per session.
 - Mutations of one session are serialized inside the store. `restoreAfter`
   plans and applies under one lock; a per-file failure is reported in `failed`
   and does not abort the pass.
-- Crash states are part of the contract: leftover `*.tmp` files, orphan version
-  files and a leftover restore temp are inert on the next open and are either
-  reclaimed by GC or replaced by the next restore.
+- Crash states are part of the contract: leftover `*.tmp` files and orphan
+  version files are inert and reclaimed by GC on load; a leftover restore temp
+  is ignored and replaced by the next restore.
 
 ## Wire rules
 

@@ -10,10 +10,10 @@ bug.
 ## State root
 
 The store root defaults to `<dsh home>/rewind-snapshots/` — the dsh data
-directory (`~/.dsh/rewind-snapshots/` when `$DSH_HOME` is unset, resolved via
-`resolveDshHome`) — and is overridden by the `snapshotDir` plugin config. The
-plugin reads no environment variable of its own. It is a sibling of the
-workspace, never a subtree of it. Deleting the root only removes file
+directory (`~/.dsh/rewind-snapshots/` when `$DSH_HOME` is unset, resolved by the
+host via `resolveDshHome`) — and is overridden by the `snapshotDir` plugin
+config. The plugin reads no environment variable of its own. It is a sibling of
+the workspace, never a subtree of it. Deleting the root only removes file
 checkpoints and their versions; the store rebuilds from scratch.
 
 ```
@@ -113,7 +113,7 @@ Semantics:
   `user/message` event, then to `data.id`, then to the checkpoint file.
 - **`time`** is strictly increasing within a session and within one admitted
   batch. It orders the retention window and the v1 fallback; a reader sorts by
-  `time`, then by file name for ties.
+  `time`, then by file name (UTF-8 byte order) for ties.
 - **`files` keys are absolute paths** as resolved by the session's own
   write-class tool calls.
 - **`blob`** names a version file; `null` means the file did not exist at that
