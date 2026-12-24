@@ -92,6 +92,60 @@ describe('checkpoint creation', () => {
     expect(await versionFiles()).toHaveLength(1)
   })
 
+  it('stages a first touch without exposing it until commit', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const file = await touch('a.txt', 'one')
+    const staged = await store.stageFirstTouch(sessionId, file)
+    expect(staged).toMatchObject({ staged: true, token: expect.any(String), warnings: [] })
+    expect((await readCheckpoint('m1')).files).toEqual({})
+    expect(await store.preview(sessionId, 'm1')).toMatchObject({ files: [], skipped: [], noCheckpoint: false })
+    expect(await versionFiles()).toHaveLength(1)
+
+    await store.discardFirstTouch(sessionId, staged.token!)
+    expect((await readCheckpoint('m1')).files).toEqual({})
+    expect(await versionFiles()).toEqual([])
+  })
+
+  it('commits a staged first touch exactly once', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const file = await touch('a.txt', 'one')
+    const staged = await store.stageFirstTouch(sessionId, file)
+    expect(await store.commitFirstTouch(sessionId, staged.token!)).toMatchObject({ recorded: true, warnings: [] })
+    expect((await readCheckpoint('m1')).files[file]).toMatchObject({ v: 1, blob: expect.stringMatching(/@v1$/), size: 3 })
+    expect((await store.commitFirstTouch(sessionId, staged.token!)).recorded).toBe(false)
+    expect(await store.discardFirstTouch(sessionId, staged.token!)).toBeUndefined()
+    expect(await versionFiles()).toHaveLength(1)
+  })
+
+  it('reuses the staged preimage when the same path is staged twice', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const file = await touch('a.txt', 'one')
+    const first = await store.stageFirstTouch(sessionId, file)
+    await writeFile(file, 'changed!')
+    const second = await store.stageFirstTouch(sessionId, file)
+    expect(second.staged).toBe(true)
+    expect(second.token).not.toBe(first.token)
+    await store.discardFirstTouch(sessionId, first.token!)
+    expect((await store.commitFirstTouch(sessionId, second.token!)).recorded).toBe(true)
+    expect((await readCheckpoint('m1')).files[file]).toMatchObject({ v: 1, size: 3 })
+    expect(await versionFiles()).toHaveLength(1)
+  })
+
+  it('discards staged preimages and their blobs on abandonCurrent', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const file = await touch('a.txt', 'one')
+    const staged = await store.stageFirstTouch(sessionId, file)
+    expect(await versionFiles()).toHaveLength(1)
+    await store.abandonCurrent(sessionId)
+    expect(await versionFiles()).toEqual([])
+    expect((await store.commitFirstTouch(sessionId, staged.token!)).recorded).toBe(false)
+    expect((await readCheckpoint('m1')).files).toEqual({})
+  })
+
   it('records an absent file as a null v1 row', async () => {
     await store.loadSession(view(['m1']))
     await checkpoint(['m1'])

@@ -141,11 +141,16 @@ async function preStep(mounted: Mounted, session: Session, messages: readonly Us
   )
 }
 
-/** One write/edit dispatch: the plugin captures before, then the fake body writes. */
+/** One write dispatch: the plugin stages before, then the fake body writes and reports it. */
 async function dispatchWrite(mounted: Mounted, session: Session, path: string, content: string | Buffer): Promise<void> {
+  const exec = { name: 'write', callId: `call-${Date.now()}-${Math.random()}`, arguments: { file_path: path }, agent: { id: 'agent-1', session }, signal: undefined }
   await mounted.toolHandlers.get('tools/execute')!(
-    { name: 'write', callId: `call-${Date.now()}-${Math.random()}`, arguments: { file_path: path }, agent: { id: 'agent-1', session }, signal: undefined } as never,
-    (async () => { await writeFile(path, content); return { isError: false, content: [] } }) as never,
+    exec as never,
+    (async () => {
+      await writeFile(path, content)
+      mounted.toolHandlers.get('fs/observed')!({ displayPath: path } as never, { kind: 'present' } as never, exec as never)
+      return { isError: false, content: [] }
+    }) as never,
   )
 }
 

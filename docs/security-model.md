@@ -30,6 +30,9 @@ the host's own authority boundaries.
 
 When checkpointing is on, the plugin **automatically captures** checkpoint
 state of tracked mutations, but **never automatically applies** one.
+First-touch preimages are staged at `tools/execute` and committed when the call
+returns only for paths the tracked call reports through `fs/observed`; the rest
+are discarded, so a partially completed patch commits only its completed paths.
 A workspace restore happens only through an explicit user action (the
 per-message ↶ button or `/rewind`), and only when all of the following hold:
 
