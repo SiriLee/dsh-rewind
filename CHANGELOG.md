@@ -10,7 +10,25 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.1...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.2...vNEXT
+
+## [0.30.0-alpha.2] - 2026-12-24
+
+> 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
+
+### 问题修复
+
+- **被拒绝或失败的文件写入不再进入检查点。** 文件首次触碰的改动前状态只在宿主确认实际变更后提交，沙箱或其他策略拒绝、未实际落盘的写入不会生成可还原记录。（GHSA-25cq-78h3-3hjh；#132）@SiriLee
+
+---
+
+> DSH `>=0.4.0-alpha.1 <0.5.0-0` supported. Internal alpha.
+
+### Bug Fixes
+
+- **Denied or failed file writes no longer enter checkpoints.** A first-touch pre-touch state is committed only after the host reports the actual mutation; writes denied by the sandbox or otherwise not completed leave no restorable record. (GHSA-25cq-78h3-3hjh; #132) @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.1...v0.30.0-alpha.2
 
 ## [0.30.0-alpha.1] - 2026-12-24
 
