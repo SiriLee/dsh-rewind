@@ -23,6 +23,9 @@ and cleanup are no-ops, and previews/restores report `noCheckpoint: true`.
 | `loadSession` | `{ id, version, messageIds }`, `{ force? }` | `{ warnings }` |
 | `createCheckpoints` | `sessionId`, `sessionVersion`, `messageIds` | `{ warnings }` |
 | `captureFirstTouch` | `sessionId`, `path` | `{ recorded, warnings }` |
+| `stageFirstTouch` | `sessionId`, `path` | `{ staged, token, warnings }` |
+| `commitFirstTouch` | `sessionId`, `token` | `{ recorded, warnings }` |
+| `discardFirstTouch` | `sessionId`, `token` | — |
 | `abandonCurrent` | `sessionId` | — |
 | `preview` | `sessionId`, `messageId` | `{ files, skipped, noCheckpoint }` |
 | `restoreAfter` | `sessionId`, `messageId` | `{ restored, deleted, skipped, failed, noCheckpoint }` |
@@ -44,9 +47,12 @@ manifests per session.
   `createCheckpoints`, `captureFirstTouch`, `preview` and `restoreAfter` then
   fail with the unsupported-version error, while the conversation rewind keeps
   working.
-- `createCheckpoints` makes the batch's last message current, `captureFirstTouch`
-  adds the pre-touch row to the current manifest, and `abandonCurrent` drops the
-  current reference without touching disk.
+- `createCheckpoints` makes the batch's last message current; `stageFirstTouch`
+  stages a pre-touch preimage, `commitFirstTouch` adds it to its staged
+  manifest, `discardFirstTouch` drops it, and `captureFirstTouch` stages and
+  commits at once. The staged methods require the same loaded session and
+  reject unsupported stores as `captureFirstTouch`. `abandonCurrent` drops the
+  current reference and discards staged preimages.
 - Mutations of one session are serialized inside the store. `restoreAfter`
   plans and applies under one lock; a per-file failure is reported in `failed`
   and does not abort the pass.

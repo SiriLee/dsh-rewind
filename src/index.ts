@@ -12,10 +12,11 @@
  * File restore (mode `both`) follows the checkpoint model: one dense
  * `path → FileState` manifest per user message is captured at
  * `agent/pre-step` after the step is admitted, before any model call or tool
- * runs. A file first touched by `write`/`edit` after that point gets a v1 row
- * in the current manifest at the `tools/execute` around-dispatch stage (after
- * approval, before the body), so the row always holds the pre-touch state and
- * a denied call records nothing. Versions live as shared raw byte files; a
+ * runs. A file first touched by `write`/`edit`/`apply_patch` after that point
+ * stages a v1 pre-touch preimage at the `tools/execute` around-dispatch stage
+ * (after approval, before the body). The row is written to the current manifest
+ * only for paths the tracked call reports through `fs/observed`, so a denied
+ * call records nothing. Versions live as shared raw byte files; a
  * rewind reconciles the target manifest against the live disk and applies
  * per-file atomic replaces/deletes. The store keeps the newest 100 manifests
  * per session and survives a host restart. See `src/store/index.ts`.
@@ -183,26 +184,41 @@ function mutationPathsOf(exec: ToolExecution): readonly string[] {
   return []
 }
 
+/** One first-touch preimage staged for a tool call, awaiting host confirmation. */
+interface StagedEntry {
+  readonly path: string
+  readonly token: string
+}
+
+/** The staged work and observed mutations of one in-flight tool call. */
+interface StagedCall {
+  readonly sessionId: string
+  readonly entries: Map<string, StagedEntry>
+  readonly observed: Set<string>
+}
+
 /** True for the harness fs abort (a normal cancel, never a diagnostic). */
 function isFsAbort(error: unknown): boolean {
   return (error as { readonly code?: unknown } | null)?.code === 'FS_ABORTED'
 }
 
 /**
- * Record the pre-touch state of every path a tracked tool call mutates, during
+ * Stage the pre-touch state of every path a tracked tool call mutates, during
  * `tools/execute` (after approval, before the body). An `apply_patch` add or
- * move destination that does not exist yet is recorded as absent, so a rewind
+ * move destination that does not exist yet is staged as absent, so a rewind
  * deletes it. The store rejects non-regular targets, hard links, over-cap files
  * and a missing current checkpoint; this function only resolves and maps each
- * path.
+ * path. Nothing becomes restorable until the tracked call reports the path
+ * through `fs/observed`.
  */
-async function captureFirstTouch(
+async function stageFirstTouch(
   ctx: Context,
   fs: FileSystem,
   workingDirectory: WorkingDirectoryService,
   store: SnapshotStore,
   exec: ToolExecution,
-): Promise<void> {
+  active: Map<object, StagedCall>,
+): Promise<StagedCall | undefined> {
   if (!TRACKED_TOOLS.has(exec.name)) return
   const agent = exec.agent
   if (agent === undefined) return
@@ -213,6 +229,7 @@ async function captureFirstTouch(
   if (paths.length === 0) return
   const cwd = await workingDirectory.ensure(agent, exec.signal)
   await ensureStoreSession(store, agent.session, message => ctx.logger.warn(message))
+  const call: StagedCall = { sessionId: agent.session.id, entries: new Map(), observed: new Set() }
   for (const path of paths) {
     let target: Awaited<ReturnType<FileSystem['resolve']>>
     try {
@@ -225,10 +242,47 @@ async function captureFirstTouch(
       }
       continue
     }
-    // A non-local backend has no host path a node:fs restore could safely touch.
-    if (fs.processPathFromHostPath(target.displayPath) === undefined) continue
-    const { warnings } = await store.captureFirstTouch(agent.session.id, target.displayPath)
-    for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
+    try {
+      // A non-local backend has no host path a node:fs restore could safely touch.
+      if (fs.processPathFromHostPath(target.displayPath) === undefined) continue
+      if (call.entries.has(target.displayPath)) continue
+      const { staged, token, warnings } = await store.stageFirstTouch(agent.session.id, target.displayPath)
+      for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
+      if (staged && token !== null) call.entries.set(target.displayPath, { path: target.displayPath, token })
+    } catch (error) {
+      ctx.logger.warn(`[dsh-rewind] first-touch stage failed for ${path}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  if (call.entries.size === 0) return
+  active.set(exec, call)
+  return call
+}
+
+/**
+ * Commit the staged preimages the tracked call reported through `fs/observed`,
+ * and discard the rest. Runs before the tool result returns so the next
+ * manifest boundary sees the committed rows.
+ */
+async function finishStaged(
+  ctx: Context,
+  store: SnapshotStore,
+  active: Map<object, StagedCall>,
+  exec: ToolExecution,
+  call: StagedCall,
+): Promise<void> {
+  active.delete(exec)
+  for (const entry of call.entries.values()) {
+    try {
+      if (call.observed.has(entry.path)) {
+        const { warnings } = await store.commitFirstTouch(call.sessionId, entry.token)
+        for (const warning of warnings) ctx.logger.warn(`[dsh-rewind] ${formatStoreWarning(warning)}`)
+      } else {
+        await store.discardFirstTouch(call.sessionId, entry.token)
+      }
+    } catch (error) {
+      ctx.logger.warn(`[dsh-rewind] first-touch commit failed for ${entry.path}: ${error instanceof Error ? error.message : String(error)}`)
+      await store.discardFirstTouch(call.sessionId, entry.token).catch(() => undefined)
+    }
   }
 }
 
@@ -650,11 +704,11 @@ async function readCleanupPolicy(
  *
  * The pre-step listener is prepended so it observes the final decision after
  * every other listener, then `await next()`; a rejected step creates nothing.
- * Capture runs in `tools/execute` (the around-dispatch stage), NOT in
- * `tools/pre-execute`: a pre-execute `{ kind: 'ask' }` short-circuit from
- * another plugin (e.g. dsh-edit-approval) skips later pre-execute listeners,
- * and a denied call never dispatches — so approved calls are still captured,
- * denied calls record nothing.
+ * First touches are staged in `tools/execute` (the around-dispatch stage), NOT
+ * in `tools/pre-execute`: a pre-execute `{ kind: 'ask' }` short-circuit from
+ * another plugin (e.g. dsh-edit-approval) skips later pre-execute listeners.
+ * After the body, only the paths the tracked call reports through `fs/observed`
+ * are committed; the rest are discarded.
  *
  * @param ctx - context carrying `tools` and an optional `fs`.
  * @param config - resolved plugin config: the store options (`snapshotDir`,
@@ -796,24 +850,35 @@ export function apply(ctx: Context, config?: Config): void {
     // route can never hand a released instance to the observation sync.
     scope.effect(() => () => { fsService = undefined }, 'dsh-rewind fs capture')
 
+    const active = new Map<object, StagedCall>()
+    scope.on('fs/observed', (target, _observation, actor) => {
+      if (actor === undefined) return
+      active.get(actor)?.observed.add(target.displayPath)
+    })
+
     scope.on('tools/execute', async (exec: ToolExecution, next): Promise<ToolExecutionResult> => {
       if (lifecycle.signal.aborted) return next()
       const session = exec.agent?.session
       if (session !== undefined && !isSubagentSession(session)) {
         void maybeRunAutoCleanup(ctx, store, session.id, config, lifecycle.signal, cleanupGate)
       }
+      let staged: StagedCall | undefined
       try {
         if (!isFileCheckpointingEnabled(config)) {
           if (session !== undefined && !isSubagentSession(session)) {
             await store.abandonCurrent(session.id).catch(() => undefined)
           }
         } else {
-          await captureFirstTouch(ctx, fs, workingDirectory, store, exec)
+          staged = await stageFirstTouch(ctx, fs, workingDirectory, store, exec, active)
         }
       } catch (error) {
-        ctx.logger.warn(`[dsh-rewind] first-touch capture failed for ${exec.name}: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger.warn(`[dsh-rewind] first-touch stage failed for ${exec.name}: ${error instanceof Error ? error.message : String(error)}`)
       }
-      return next()
+      try {
+        return await next()
+      } finally {
+        if (staged !== undefined) await finishStaged(ctx, store, active, exec, staged)
+      }
     })
   })
 }

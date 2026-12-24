@@ -163,6 +163,30 @@ impl NativeSnapshotStore {
     }
 
     #[napi]
+    pub fn stage_first_touch(&self, session_id: String, path: String) -> AsyncTask<JsonTask> {
+        let core = Arc::clone(&self.core);
+        AsyncTask::new(JsonTask::new(move || {
+            frame(core.stage_first_touch(&session_id, &path))
+        }))
+    }
+
+    #[napi]
+    pub fn commit_first_touch(&self, session_id: String, token: String) -> AsyncTask<JsonTask> {
+        let core = Arc::clone(&self.core);
+        AsyncTask::new(JsonTask::new(move || {
+            frame(core.commit_first_touch(&session_id, &token))
+        }))
+    }
+
+    #[napi]
+    pub fn discard_first_touch(&self, session_id: String, token: String) -> AsyncTask<JsonTask> {
+        let core = Arc::clone(&self.core);
+        AsyncTask::new(JsonTask::new(move || {
+            frame(core.discard_first_touch(&session_id, &token))
+        }))
+    }
+
+    #[napi]
     pub fn abandon_current(&self, session_id: String) -> AsyncTask<JsonTask> {
         let core = Arc::clone(&self.core);
         AsyncTask::new(JsonTask::new(move || {
