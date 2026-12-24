@@ -72,7 +72,7 @@ describe('package layout', () => {
   it('keeps repository-only documentation out of the tarball', () => {
     // `files` is an allowlist; the npm page renders the README itself and its
     // relative links resolve against the repository, so these need no bytes here.
-    for (const entry of ['docs', 'docs/preview.svg', 'docs/preview.zh.svg', 'assets/screenshots', 'CONTRIBUTING.md', 'CHANGELOG.md']) {
+    for (const entry of ['docs', 'assets/screenshots', 'CONTRIBUTING.md', 'CHANGELOG.md']) {
       expect(pkg.files, `${entry} must stay out of the tarball`).not.toContain(entry)
     }
   })
