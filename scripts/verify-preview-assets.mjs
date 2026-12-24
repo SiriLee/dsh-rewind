@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Validate bundle preview SVGs: every docs/preview*.svg is a self-contained
- * 640×300 illustration, with an English and Chinese pair, no executable or
+ * 640×360 illustration, with an English and Chinese pair, no executable or
  * external content, at most 1 MiB together. Mirrors the upstream plugin-preview
  * checks without adding a DOM dependency.
  */
@@ -65,8 +65,8 @@ for (const [stem, pair] of pairs) {
     }
     if (attr(tag, 'xmlns') !== 'http://www.w3.org/2000/svg') fail(file, 'missing the SVG namespace')
     if (attr(tag, 'width') !== '640') fail(file, 'width must be 640')
-    if (attr(tag, 'height') !== '300') fail(file, 'height must be 300')
-    if (attr(tag, 'viewBox') !== '0 0 640 300') fail(file, 'viewBox must be 0 0 640 300')
+    if (attr(tag, 'height') !== '360') fail(file, 'height must be 360')
+    if (attr(tag, 'viewBox') !== '0 0 640 360') fail(file, 'viewBox must be 0 0 640 360')
     if (!GEOMETRY.test(svg)) fail(file, 'needs at least one geometry element')
     if (FORBIDDEN.test(svg)) fail(file, 'contains a forbidden script, style, text, or animation element')
     if (/\son[a-z]+\s*=/iu.test(svg)) fail(file, 'contains an event handler')
