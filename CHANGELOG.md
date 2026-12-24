@@ -8,9 +8,29 @@ and the release steps are documented in
 
 ## [Unreleased]
 
-> 适配 DSH `>=0.3.0-rc.1 <0.4.0-0`
+> 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.29.0...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.1...vNEXT
+
+## [0.30.0-alpha.1] - 2026-12-24
+
+> 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.4.0-alpha.1`。** `engines.dsh` 与 `@deepseek-ai/dsh-*` peers 改为 `>=0.4.0-alpha.1 <0.5.0-0`，0.3.x 线宿主在加载阶段被拒绝。 @SiriLee
+- **插件详情改为纯文本指南。** 详情文档改写为面向用户的文字指南，SVG 配图不再随包分发；README 中的预览图保留。 @SiriLee
+
+---
+
+> DSH `>=0.4.0-alpha.1 <0.5.0-0` supported. Internal alpha.
+
+### Chores
+
+- **Align the compatibility target with DSH `0.4.0-alpha.1`.** `engines.dsh` and the `@deepseek-ai/dsh-*` peers move to `>=0.4.0-alpha.1 <0.5.0-0`, so 0.3.x-line hosts are refused at load. @SiriLee
+- **The plugin detail is now a text-only guide.** The detail documents are rewritten as user-facing text guides and the SVG previews are no longer shipped in the package; the README previews stay. @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.29.0...v0.30.0-alpha.1
 
 ## [0.29.0] - 2026-12-19
 
