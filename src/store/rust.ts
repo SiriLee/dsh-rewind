@@ -30,6 +30,9 @@ interface NativeStore {
   loadSession(sessionId: string, sessionVersion: number, messageIds: string[], force: boolean): Promise<string>
   createCheckpoints(sessionId: string, sessionVersion: number, messageIds: string[]): Promise<string>
   captureFirstTouch(sessionId: string, path: string): Promise<string>
+  stageFirstTouch(sessionId: string, path: string): Promise<string>
+  commitFirstTouch(sessionId: string, token: string): Promise<string>
+  discardFirstTouch(sessionId: string, token: string): Promise<string>
   abandonCurrent(sessionId: string): Promise<string>
   preview(sessionId: string, messageId: string): Promise<string>
   restoreAfter(sessionId: string, messageId: string): Promise<string>
@@ -159,6 +162,25 @@ export class SnapshotStore {
     return native === null
       ? { recorded: false, warnings: [] }
       : decode(await native.captureFirstTouch(sessionId, path))
+  }
+
+  async stageFirstTouch(sessionId: string, path: string): Promise<{ staged: boolean; token: string | null; warnings: StoreWarning[] }> {
+    const native = this.native
+    return native === null
+      ? { staged: false, token: null, warnings: [] }
+      : decode(await native.stageFirstTouch(sessionId, path))
+  }
+
+  async commitFirstTouch(sessionId: string, token: string): Promise<{ recorded: boolean; warnings: StoreWarning[] }> {
+    const native = this.native
+    return native === null
+      ? { recorded: false, warnings: [] }
+      : decode(await native.commitFirstTouch(sessionId, token))
+  }
+
+  async discardFirstTouch(sessionId: string, token: string): Promise<void> {
+    const native = this.native
+    if (native !== null) decode<null>(await native.discardFirstTouch(sessionId, token))
   }
 
   async abandonCurrent(sessionId: string): Promise<void> {
