@@ -286,6 +286,24 @@ describe('client plugin lifecycle', () => {
     mounted.dispose()
   })
 
+  it('keeps a side conversation eligible for the rewind command', () => {
+    const mounted = mountClient()
+    const sessions = mounted.ctx.sessions as unknown as {
+      binding: (id: string) => unknown
+      list: { getSnapshot: () => unknown }
+    }
+    sessions.binding = id => id === 's1' ? { session: fakeSession() } : undefined
+    sessions.list.getSnapshot = () => ({
+      ids: ['s1'],
+      byId: { s1: { origin: 'side', retainedBy: { mainView: 0 } } },
+      phase: 'ready',
+    })
+    apply(mounted.ctx)
+    const rewind = mounted.contribution(REWIND)!
+    expect(rewind.available({ sessionId: 's1' })).toBe(true)
+    mounted.dispose()
+  })
+
   it('hides a host-owned name after the session check', async () => {
     const mounted = mountClient([], { hostCommands: [REWIND] })
     const sessions = mounted.ctx.sessions as unknown as {
