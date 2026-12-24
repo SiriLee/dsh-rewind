@@ -230,9 +230,6 @@ export function apply(ctx: ClientContext): void {
      */
     const isMainViewSession = (sessionId: string): boolean =>
       (ctx.sessions.list.getSnapshot().byId[sessionId as SessionId]?.retainedBy.mainView ?? 0) > 0
-    /** Whether the session is a side conversation, which this surface leaves alone. */
-    const isSideSession = (sessionId: string): boolean =>
-      ctx.sessions.list.getSnapshot().byId[sessionId as SessionId]?.origin === 'side'
     /** Locale switches re-render the pending layer's portaled labels. */
     const subscribeLocale = (cb: () => void): (() => void) => ctx.locale.subscribe(cb)
 
@@ -398,13 +395,12 @@ export function apply(ctx: ClientContext): void {
     const commandUi = ctx.get('commandUi') as CommandUiContract
 
     /**
-     * Whether a session may be rewound: bound, not a direct subagent, and not a
-     * side conversation. The command stays available with no candidates so its
-     * picker can open empty.
+     * Whether a session may be rewound: bound and not a direct subagent. The
+     * command stays available with no candidates so its picker can open empty.
      */
     const canRewindIn = (sessionId: string): boolean => {
       const face = sessionOf(sessionId)
-      return face !== undefined && !isRewindInertSession(face.getSnapshot()) && !isSideSession(sessionId)
+      return face !== undefined && !isRewindInertSession(face.getSnapshot())
     }
 
     // A Host command owns its name. Read the Session's Host catalog at open /
