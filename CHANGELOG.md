@@ -30,7 +30,7 @@ and the release steps are documented in
 
 ### 问题修复
 
-- **被拒绝或失败的文件写入不再进入检查点。** 文件首次触碰的改动前状态只在宿主确认实际变更后提交，沙箱或其他策略拒绝、未实际落盘的写入不会生成可还原记录。（GHSA-25cq-78h3-3hjh；#132）@SiriLee
+- **被拒绝或失败的文件写入不再进入检查点。** 文件首次触碰的改动前状态只在宿主确认实际变更后提交，沙箱或其他策略拒绝、未实际落盘的写入不会生成可还原记录。（GHSA-25cq-78h3-3hjh；#132）@SiriLee @BlueGene89
 
 ---
 
@@ -38,7 +38,7 @@ and the release steps are documented in
 
 ### Bug Fixes
 
-- **Denied or failed file writes no longer enter checkpoints.** A first-touch pre-touch state is committed only after the host reports the actual mutation; writes denied by the sandbox or otherwise not completed leave no restorable record. (GHSA-25cq-78h3-3hjh; #132) @SiriLee
+- **Denied or failed file writes no longer enter checkpoints.** A first-touch pre-touch state is committed only after the host reports the actual mutation; writes denied by the sandbox or otherwise not completed leave no restorable record. (GHSA-25cq-78h3-3hjh; #132) @SiriLee @BlueGene89
 
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.1...v0.30.0-alpha.2
 
