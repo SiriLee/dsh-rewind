@@ -224,7 +224,7 @@ afterEach(() => {
 describe('client plugin lifecycle', () => {
   it('declares the remote namespaces the command gate reads', () => {
     expect(inject).toContain('remote')
-    expect(inject).toContain('remote.commands')
+    expect(inject).toContain('remote:commands')
   })
 
   it('registers the configuration card, the pending bridge and both client commands', () => {

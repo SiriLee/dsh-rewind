@@ -74,7 +74,7 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
 // it, but the configuration card is addressed through it, and the web profile
 // always composes `ui-settings` (the same dependency the official settings
 // pages declare).
-export const inject = ['slots', 'sessions', 'locale', 'commandUi', 'configForms', 'remote', 'remote.commands']
+export const inject = ['slots', 'sessions', 'locale', 'commandUi', 'configForms', 'remote', 'remote:commands']
 
 const NS = 'dsh-rewind'
 
