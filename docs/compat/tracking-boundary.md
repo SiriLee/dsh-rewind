@@ -46,9 +46,9 @@ boundary sees it.
 **At first touch.** When a write-class tool targets a path that is not tracked yet,
 the plugin records its state *before the tool body runs*: `null` for a file that
 does not exist yet, otherwise its current bytes. That row is added to the
-current message's checkpoint as version 1. A call that is denied or cancelled
-before dispatch never reaches this point and records nothing; a tool that fails
-or is cancelled after dispatch leaves the harmless pre-touch row.
+current message's checkpoint as version 1 once the call reports the path through
+`fs/observed`. A call that is denied or cancelled before dispatch never reaches
+this point and records nothing; a failed or cancelled path leaves no row.
 
 **Not on unchanged edits.** Once a path is tracked, an edit does not create a
 new row by itself; the next message boundary records the changed content. An

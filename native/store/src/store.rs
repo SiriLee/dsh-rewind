@@ -94,6 +94,14 @@ pub struct CaptureResult {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct StageResult {
+    pub staged: bool,
+    pub token: Option<String>,
+    pub warnings: Vec<StoreWarning>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PreviewResult {
     pub files: Vec<FileImpact>,
     pub skipped: Vec<SkippedPath>,
@@ -166,12 +174,21 @@ struct StoredCheckpoint {
     file: PathBuf,
 }
 
+#[derive(Clone)]
+struct StagedCapture {
+    checkpoint_file: PathBuf,
+    path: String,
+    row: FileState,
+}
+
 #[derive(Default)]
 struct SessionState {
     unavailable: Option<(u64, String)>,
     order: Vec<StoredCheckpoint>,
     current_file: Option<PathBuf>,
     last_time: f64,
+    staged: HashMap<String, StagedCapture>,
+    stage_seq: u64,
 }
 
 struct Session {
@@ -294,6 +311,7 @@ impl StoreCore {
         state.current_file = None;
         state.unavailable = None;
         state.last_time = 0.0;
+        state.staged.clear();
     }
 
     fn assert_usable(
@@ -562,6 +580,11 @@ impl StoreCore {
                 if let Some(blob) = &row.blob {
                     keep.insert(blob.clone());
                 }
+            }
+        }
+        for stage in state.staged.values() {
+            if let Some(blob) = &stage.row.blob {
+                keep.insert(blob.clone());
             }
         }
 
@@ -842,16 +865,40 @@ impl StoreCore {
         let session = self.session(session_id);
         let mut state = lock(&session.state);
         state.current_file = None;
+        let staged: Vec<StagedCapture> = state.staged.drain().map(|(_, stage)| stage).collect();
+        for stage in staged {
+            if let Some(blob) = stage.row.blob.as_deref() {
+                self.cleanup_orphan_blob(session_id, &state, blob);
+            }
+        }
         Ok(())
     }
 
     pub fn capture_first_touch(&self, session_id: &str, path: &str) -> StoreResult<CaptureResult> {
+        let stage = self.stage_first_touch(session_id, path)?;
+        let Some(token) = stage.token else {
+            return Ok(CaptureResult {
+                recorded: false,
+                warnings: stage.warnings,
+            });
+        };
+        let mut result = self.commit_first_touch(session_id, &token)?;
+        if !stage.warnings.is_empty() {
+            let mut warnings = stage.warnings;
+            warnings.extend(result.warnings);
+            result.warnings = warnings;
+        }
+        Ok(result)
+    }
+
+    pub fn stage_first_touch(&self, session_id: &str, path: &str) -> StoreResult<StageResult> {
         let session = self.session(session_id);
         let mut state = lock(&session.state);
         self.assert_usable(&session, &state, Some(session_id))?;
         let Some(current_file) = state.current_file.clone() else {
-            return Ok(CaptureResult {
-                recorded: false,
+            return Ok(StageResult {
+                staged: false,
+                token: None,
                 warnings: Vec::new(),
             });
         };
@@ -860,14 +907,38 @@ impl StoreCore {
             .iter()
             .rposition(|checkpoint| checkpoint.file == current_file)
         else {
-            return Ok(CaptureResult {
-                recorded: false,
+            return Ok(StageResult {
+                staged: false,
+                token: None,
                 warnings: Vec::new(),
             });
         };
         if state.order[index].checkpoint.files.contains_key(path) {
-            return Ok(CaptureResult {
-                recorded: false,
+            return Ok(StageResult {
+                staged: false,
+                token: None,
+                warnings: Vec::new(),
+            });
+        }
+        if let Some(row) = state
+            .staged
+            .values()
+            .find(|stage| stage.path == path)
+            .map(|stage| stage.row.clone())
+        {
+            state.stage_seq += 1;
+            let token = format!("stage-{}", state.stage_seq);
+            state.staged.insert(
+                token.clone(),
+                StagedCapture {
+                    checkpoint_file: current_file,
+                    path: path.to_string(),
+                    row,
+                },
+            );
+            return Ok(StageResult {
+                staged: true,
+                token: Some(token),
                 warnings: Vec::new(),
             });
         }
@@ -881,30 +952,34 @@ impl StoreCore {
                     path,
                     Some(error.to_string()),
                 ));
-                return Ok(CaptureResult {
-                    recorded: false,
+                return Ok(StageResult {
+                    staged: false,
+                    token: None,
                     warnings,
                 });
             }
         };
         if let Some(metadata) = &live {
             if !is_trackable_file(Path::new(path), metadata) {
-                return Ok(CaptureResult {
-                    recorded: false,
+                return Ok(StageResult {
+                    staged: false,
+                    token: None,
                     warnings,
                 });
             }
             if self.is_over_file_cap(Some(metadata.len())) {
-                return Ok(CaptureResult {
-                    recorded: false,
+                return Ok(StageResult {
+                    staged: false,
+                    token: None,
                     warnings,
                 });
             }
         }
         let Some(parent) = location_pin(Path::new(path)) else {
             warnings.push(warning(WarningCode::NoLocationPin, path, None));
-            return Ok(CaptureResult {
-                recorded: false,
+            return Ok(StageResult {
+                staged: false,
+                token: None,
                 warnings,
             });
         };
@@ -917,8 +992,9 @@ impl StoreCore {
                         path,
                         Some(error.to_string()),
                     ));
-                    return Ok(CaptureResult {
-                        recorded: false,
+                    return Ok(StageResult {
+                        staged: false,
+                        token: None,
                         warnings,
                     });
                 }
@@ -939,25 +1015,117 @@ impl StoreCore {
                 parent: Some(parent),
             }
         };
+        state.stage_seq += 1;
+        let token = format!("stage-{}", state.stage_seq);
+        state.staged.insert(
+            token.clone(),
+            StagedCapture {
+                checkpoint_file: current_file,
+                path: path.to_string(),
+                row,
+            },
+        );
+        Ok(StageResult {
+            staged: true,
+            token: Some(token),
+            warnings,
+        })
+    }
+
+    pub fn commit_first_touch(&self, session_id: &str, token: &str) -> StoreResult<CaptureResult> {
+        let session = self.session(session_id);
+        let mut state = lock(&session.state);
+        self.assert_usable(&session, &state, Some(session_id))?;
+        let Some(stage) = state.staged.remove(token) else {
+            return Ok(CaptureResult {
+                recorded: false,
+                warnings: Vec::new(),
+            });
+        };
+        let Some(index) = state
+            .order
+            .iter()
+            .rposition(|checkpoint| checkpoint.file == stage.checkpoint_file)
+        else {
+            if let Some(blob) = stage.row.blob.as_deref() {
+                self.cleanup_orphan_blob(session_id, &state, blob);
+            }
+            return Ok(CaptureResult {
+                recorded: false,
+                warnings: Vec::new(),
+            });
+        };
+        if state.order[index]
+            .checkpoint
+            .files
+            .contains_key(&stage.path)
+        {
+            if let Some(blob) = stage.row.blob.as_deref() {
+                self.cleanup_orphan_blob(session_id, &state, blob);
+            }
+            return Ok(CaptureResult {
+                recorded: false,
+                warnings: Vec::new(),
+            });
+        }
         state.order[index]
             .checkpoint
             .files
-            .insert(path.to_string(), row);
+            .insert(stage.path.clone(), stage.row.clone());
         let json = match checkpoint_to_json(&state.order[index].checkpoint) {
             Ok(json) => json,
             Err(error) => {
-                state.order[index].checkpoint.files.shift_remove(path);
+                state.order[index]
+                    .checkpoint
+                    .files
+                    .shift_remove(&stage.path);
+                if let Some(blob) = stage.row.blob.as_deref() {
+                    self.cleanup_orphan_blob(session_id, &state, blob);
+                }
                 return Err(error.into());
             }
         };
         if let Err(error) = write_json_atomic(&state.order[index].file, &json) {
-            state.order[index].checkpoint.files.shift_remove(path);
+            state.order[index]
+                .checkpoint
+                .files
+                .shift_remove(&stage.path);
+            if let Some(blob) = stage.row.blob.as_deref() {
+                self.cleanup_orphan_blob(session_id, &state, blob);
+            }
             return Err(error.into());
         }
         Ok(CaptureResult {
             recorded: true,
-            warnings,
+            warnings: Vec::new(),
         })
+    }
+
+    pub fn discard_first_touch(&self, session_id: &str, token: &str) -> StoreResult<()> {
+        let session = self.session(session_id);
+        let mut state = lock(&session.state);
+        if let Some(stage) = state.staged.remove(token) {
+            if let Some(blob) = stage.row.blob.as_deref() {
+                self.cleanup_orphan_blob(session_id, &state, blob);
+            }
+        }
+        Ok(())
+    }
+
+    fn cleanup_orphan_blob(&self, session_id: &str, state: &SessionState, blob: &str) {
+        let referenced = state.order.iter().any(|checkpoint| {
+            checkpoint
+                .checkpoint
+                .files
+                .values()
+                .any(|row| row.blob.as_deref() == Some(blob))
+        }) || state
+            .staged
+            .values()
+            .any(|stage| stage.row.blob.as_deref() == Some(blob));
+        if !referenced {
+            let _ = remove_file_force(&self.versions_dir(session_id).join(blob));
+        }
     }
 
     fn first_row_after(&self, state: &SessionState, time: f64, path: &str) -> Option<FileState> {

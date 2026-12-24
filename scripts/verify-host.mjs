@@ -2,7 +2,7 @@
 /**
  * Host-half verification: boots the built plugin (`lib/index.js`) on a real
  * cordis context with a real dsh-session, drives the checkpoint pipeline
- * (pre-step manifests + tools/execute first touches) and the read-only API
+ * (pre-step manifests + staged/committed first touches) and the read-only API
  * routes end to end — no model, no UI. Files are real files under a temporary
  * directory, so restores are checked against real content.
  *
@@ -10,7 +10,7 @@
  *
  * What it proves:
  *  1. one dense checkpoint per user message is written at `agent/pre-step`;
- *  2. a `write` first touch records the pre-touch state before the body;
+ *  2. a completed `write` commits the pre-touch state staged before the body;
  *  3. preview and both-mode restore agree on the target manifest;
  *  4. a running turn is cancelled and quiesced before the cut;
  *  5. a file created after the target is deleted;
@@ -133,14 +133,16 @@ async function runUserStep(session, text) {
 
 /** Dispatch one write through the real `tools/execute` waterfall. */
 async function runTool(session, path, content) {
-  await ctx.waterfall('tools/execute', {
+  const exec = {
     callId: `call-${++turn}-${Date.now()}`,
     name: 'write',
     arguments: { file_path: path },
     agent: agentFor(session),
     signal: aborted(),
-  }, async () => {
+  }
+  await ctx.waterfall('tools/execute', exec, async () => {
     await writeFile(path, content)
+    ctx.emit('fs/observed', { displayPath: path, targetKey: FsTargetKey(path) }, { kind: 'present', version: FsVersion('v') }, exec)
     return { isError: false, content: [] }
   })
 }

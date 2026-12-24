@@ -112,11 +112,13 @@ describe('dense restore semantics', () => {
     await expect(stat(file)).rejects.toThrow()
   })
 
-  it('keeps a first-touch row when the tool later fails', async () => {
+  it('leaves no row when a staged first touch is discarded', async () => {
     await prepare(['m1', 'm2'])
     await checkpoint(['m1'])
     const file = await touch('a.txt', 'one')
-    await capture(file) // the write that would change it never happens
+    const staged = await store.stageFirstTouch(sessionId, file)
+    expect(staged.staged).toBe(true)
+    await store.discardFirstTouch(sessionId, staged.token!)
     await checkpoint(['m2'])
 
     const outcome = await store.restoreAfter(sessionId, 'm1')

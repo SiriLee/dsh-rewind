@@ -86,7 +86,7 @@ interface Harness {
   agentFor(session: Session): Agent
   runUserStep(session: Session, text: string | readonly ContentBlock[]): Promise<{ message: UserMessage; seq: number }>
   runTool(session: Session, path: string, content: string): Promise<void>
-  runPatch(session: Session, input: string, mutate: () => Promise<void>): Promise<void>
+  runPatch(session: Session, input: string, mutate: () => Promise<void>, observed: readonly string[]): Promise<void>
   api(path: string, init: RequestInit): Promise<{ status: number; result: Record<string, unknown> }>
   preview(session: Session, seq: number): Promise<{ status: number; result: Record<string, unknown> }>
   commit(session: Session, body: Record<string, unknown>): Promise<{ status: number; result: Record<string, unknown> }>
@@ -201,26 +201,38 @@ async function createHarness(options: {
       return { message, seq: session.snapshotEvents().at(-1)!.seq }
     },
     async runTool(session, path, content) {
-      await (ctx as unknown as EventHost).waterfall('tools/execute', {
+      const exec = {
         callId: `call-${++turn}-${Date.now()}`,
         name: 'write',
         arguments: { file_path: path },
         agent: agentFor(session),
         signal: new AbortController().signal,
-      }, async () => {
+      }
+      await (ctx as unknown as EventHost).waterfall('tools/execute', exec, async () => {
         await writeFile(path, content)
+        ctx.emit('fs/observed', { displayPath: path, targetKey: FsTargetKey(path) }, { kind: 'present', version: FsVersion('v') }, exec)
         return { isError: false, content: [] }
       })
     },
-    async runPatch(session, input, mutate) {
-      await (ctx as unknown as EventHost).waterfall('tools/execute', {
+    async runPatch(session, input, mutate, observed) {
+      const exec = {
         callId: `patch-${++turn}-${Date.now()}`,
         name: 'apply_patch',
         arguments: { input },
         agent: agentFor(session),
         signal: new AbortController().signal,
-      }, async () => {
+      }
+      await (ctx as unknown as EventHost).waterfall('tools/execute', exec, async () => {
         await mutate()
+        for (const path of observed) {
+          const displayPath = isAbsolute(path) ? path : join(ws, path)
+          ctx.emit(
+            'fs/observed',
+            { displayPath, targetKey: FsTargetKey(displayPath) },
+            { kind: 'present', version: FsVersion('v') },
+            exec,
+          )
+        }
         return { isError: false, content: [] }
       })
     },
@@ -778,7 +790,7 @@ describe('apply_patch checkpoint coverage', () => {
     const first = await h.runUserStep(session, 'first')
     await h.runPatch(session, '*** Begin Patch\n*** Update File: update.txt\n@@\n-original\n+patched\n*** End Patch', async () => {
       await writeFile(file, 'patched')
-    })
+    }, ['update.txt'])
     const { status, result } = await rewindTo(h, session, first.seq)
     expect(status).toBe(200)
     const files = valueOf(result)['files'] as Record<string, unknown>
@@ -793,7 +805,7 @@ describe('apply_patch checkpoint coverage', () => {
     const file = join(h.ws, 'created.txt')
     await h.runPatch(session, '*** Begin Patch\n*** Add File: created.txt\n+new\n*** End Patch', async () => {
       await writeFile(file, 'new')
-    })
+    }, ['created.txt'])
     const { status, result } = await rewindTo(h, session, first.seq)
     expect(status).toBe(200)
     const files = valueOf(result)['files'] as Record<string, unknown>
@@ -809,7 +821,7 @@ describe('apply_patch checkpoint coverage', () => {
     const first = await h.runUserStep(session, 'first')
     await h.runPatch(session, '*** Begin Patch\n*** Delete File: deleted.txt\n*** End Patch', async () => {
       await rm(file)
-    })
+    }, ['deleted.txt'])
     const { status, result } = await rewindTo(h, session, first.seq)
     expect(status).toBe(200)
     const files = valueOf(result)['files'] as Record<string, unknown>
@@ -826,7 +838,7 @@ describe('apply_patch checkpoint coverage', () => {
     const first = await h.runUserStep(session, 'first')
     await h.runPatch(session, '*** Begin Patch\n*** Update File: from.txt\n*** Move to: to.txt\n@@\n-content\n+content\n*** End Patch', async () => {
       await rename(from, to)
-    })
+    }, ['from.txt', 'to.txt'])
     const { status, result } = await rewindTo(h, session, first.seq)
     expect(status).toBe(200)
     const files = valueOf(result)['files'] as Record<string, unknown>
@@ -834,6 +846,93 @@ describe('apply_patch checkpoint coverage', () => {
     expect(files['deleted']).toEqual([to])
     expect(await readFile(from, 'utf8')).toBe('content')
     await expect(readFile(to, 'utf8')).rejects.toThrow()
+  })
+})
+
+describe('capture authorization', () => {
+  it('records nothing for a denied write and restores nothing later', async () => {
+    const h = await harness()
+    const session = h.session('denied-write')
+    const first = await h.runUserStep(session, 'first')
+    const file = join(h.ws, 'denied.txt')
+    await writeFile(file, 'original')
+    const exec = {
+      callId: 'denied-call',
+      name: 'write',
+      arguments: { file_path: file },
+      agent: h.agentFor(session),
+      signal: new AbortController().signal,
+    }
+    await (h.ctx as unknown as EventHost).waterfall('tools/execute', exec, async () => ({ isError: true, content: [] }))
+    await writeFile(file, 'user-edited')
+    await h.runUserStep(session, 'second')
+
+    const { result } = await h.preview(session, first.seq)
+    const files = valueOf(result)['files'] as Record<string, unknown>
+    expect(files['available']).toBe(true)
+    expect(files['changes']).toEqual([])
+    expect(files['skipped']).toEqual([])
+
+    const committed = await h.commit(session, { seq: first.seq, headSeq: session.seq - 1, mode: 'files' })
+    expect(valueOf(committed.result)['files']).toMatchObject({ applied: true, restored: [], deleted: [] })
+    expect(await readFile(file, 'utf8')).toBe('user-edited')
+  })
+
+  it('commits only the paths the host reports as mutated', async () => {
+    const h = await harness()
+    const session = h.session('partial-patch')
+    const first = await h.runUserStep(session, 'first')
+    const a = join(h.ws, 'a.txt')
+    const b = join(h.ws, 'b.txt')
+    await writeFile(a, 'a')
+    await writeFile(b, 'b')
+    const input = '*** Begin Patch\n*** Update File: a.txt\n@@\n-a\n+a-new\n*** Update File: b.txt\n@@\n-b\n+b-new\n*** End Patch'
+    const exec = {
+      callId: 'partial-patch-call',
+      name: 'apply_patch',
+      arguments: { input },
+      agent: h.agentFor(session),
+      signal: new AbortController().signal,
+    }
+    await (h.ctx as unknown as EventHost).waterfall('tools/execute', exec, async () => {
+      await writeFile(a, 'a-new')
+      h.ctx.emit('fs/observed', { displayPath: a, targetKey: FsTargetKey(a) }, { kind: 'present', version: FsVersion('v') }, exec)
+      return { isError: false, content: [] }
+    })
+    await writeFile(b, 'user-b')
+    await h.runUserStep(session, 'second')
+
+    const { result } = await h.preview(session, first.seq)
+    const files = valueOf(result)['files'] as Record<string, unknown>
+    expect(files['changes']).toEqual([{ path: a, action: 'restore' }])
+    expect(await readFile(b, 'utf8')).toBe('user-b')
+  })
+
+  it('ignores observations attributed to another execution', async () => {
+    const h = await harness()
+    const session = h.session('other-actor')
+    const first = await h.runUserStep(session, 'first')
+    const file = join(h.ws, 'other-actor.txt')
+    await writeFile(file, 'original')
+    const exec = {
+      callId: 'other-actor-call',
+      name: 'write',
+      arguments: { file_path: file },
+      agent: h.agentFor(session),
+      signal: new AbortController().signal,
+    }
+    await (h.ctx as unknown as EventHost).waterfall('tools/execute', exec, async () => {
+      await writeFile(file, 'written')
+      h.ctx.emit('fs/observed', { displayPath: file, targetKey: FsTargetKey(file) }, { kind: 'present', version: FsVersion('v') }, {})
+      return { isError: false, content: [] }
+    })
+    await writeFile(file, 'user-edited')
+    await h.runUserStep(session, 'second')
+
+    const { result } = await h.preview(session, first.seq)
+    const files = valueOf(result)['files'] as Record<string, unknown>
+    expect(files['changes']).toEqual([])
+    expect(await readFile(file, 'utf8')).toBe('user-edited')
   })
 })
 
