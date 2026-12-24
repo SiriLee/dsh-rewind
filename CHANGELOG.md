@@ -10,9 +10,15 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
 
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.3...vNEXT
+
+## [0.30.0-alpha.3] - 2026-12-24
+
+> 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
+
 ### 问题修复
 
-- **side 会话支持回退。** 不再排除 side 会话：回退按钮和 `/rewind` 在 side 会话中与普通会话一致；回退只影响该 side 会话自己的日志与模型上下文，父会话不变，文件还原仍作用于共享工作区。（#130）@SiriLee
+- **side 会话支持回退。** 此前 side 会话被排除在回退入口外；现在回退按钮与 `/rewind` 在 side 会话中与普通会话一致（#130），回退只影响该 side 会话自己的日志与模型上下文，父会话不变，文件还原仍作用于共享工作区。（#131）@SiriLee
 
 ---
 
@@ -20,9 +26,9 @@ and the release steps are documented in
 
 ### Bug Fixes
 
-- **Side conversations can be rewound.** Side conversations are no longer excluded: the rewind action and `/rewind` behave as in an ordinary conversation, and a rewind changes only that side conversation's own log and model context, leaving the parent untouched; file restore still operates on the shared workspace. (#130) @SiriLee
+- **Side conversations can be rewound.** They were excluded from the rewind entries before; the rewind action and `/rewind` now behave as in an ordinary conversation (#130), and a rewind changes only that side conversation's own log and model context, leaving the parent untouched; file restore still operates on the shared workspace. (#131) @SiriLee
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.2...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.2...v0.30.0-alpha.3
 
 ## [0.30.0-alpha.2] - 2026-12-24
 
