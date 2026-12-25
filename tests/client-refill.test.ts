@@ -59,8 +59,8 @@ function stubContract(options: {
 }
 
 /** The fake session face the flow reads. */
-function fakeSession(): SessionFace {
-  return { sessionId: 's1' } as unknown as SessionFace
+function fakeSession(sessionId = 's1'): SessionFace {
+  return { sessionId } as unknown as SessionFace
 }
 
 /** Put a composer element in the DOM and return its current draft text. */
@@ -82,16 +82,15 @@ function hintText(): string | null {
 async function run(overrides: {
   seq?: number
   mode?: 'conversation' | 'both'
-  mainView?: boolean
+  sessionId?: string
   setComposerText?: (sessionId: string, text: string) => boolean
   restoreImages?: (sessionId: string, images: readonly { attachmentId: string }[]) => Promise<void>
   failureText?: (code: string) => string
 } = {}): Promise<void> {
   await runRewindAndFill(
-    fakeSession(),
+    fakeSession(overrides.sessionId),
     overrides.seq ?? 5,
     overrides.mode ?? 'conversation',
-    () => overrides.mainView ?? true,
     overrides.setComposerText ?? vi.fn(() => true),
     overrides.restoreImages,
     overrides.failureText ?? (code => `E:${code}`),
@@ -156,12 +155,12 @@ describe('runRewindAndFill', () => {
     expect(setText).toHaveBeenCalledWith('s1', TEXT)
   })
 
-  it('does not refill after the user switched sessions', async () => {
-    composer()
+  it('refills the composer of a side conversation', async () => {
+    composer('side-1')
     stubContract({})
     const setText = vi.fn(() => true)
-    await run({ mainView: false, setComposerText: setText })
-    expect(setText).not.toHaveBeenCalled()
+    await run({ sessionId: 'side-1', setComposerText: setText })
+    expect(setText).toHaveBeenCalledWith('side-1', TEXT)
   })
 
   it('shows the localized commit failure and leaves the composer alone', async () => {
