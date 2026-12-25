@@ -10,9 +10,15 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
 
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.4...vNEXT
+
+## [0.30.0-alpha.4] - 2026-12-25
+
+> 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
+
 ### 问题修复
 
-- **side 会话回退后正确回填输入框。** 此前 side 会话可以回退，但回填路径沿用了“只服务主视图会话”的旧判断，导致输入框里不会恢复被撤回的消息；现在 side 会话与其他会话一样回填文字和图片。 @SiriLee
+- **side 会话回退后正确回填输入框。** 此前 side 会话可以回退，但回填路径沿用了“只服务主视图会话”的旧判断，导致输入框里不会恢复被撤回的消息；现在 side 会话与其他会话一样回填文字和图片。（#135）@SiriLee
 
 ---
 
@@ -20,9 +26,9 @@ and the release steps are documented in
 
 ### Bug Fixes
 
-- **Side conversations now refill the composer after a rewind.** They could be rewound, but the refill path still used the old main-view-only gate, so the withdrawn message was not restored to the composer; the text and images now return to a side conversation's composer as they do for any other conversation. @SiriLee
+- **Side conversations now refill the composer after a rewind.** They could be rewound, but the refill path still used the old main-view-only gate, so the withdrawn message was not restored to the composer; the text and images now return to a side conversation's composer as they do for any other conversation. (#135) @SiriLee
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.3...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.3...v0.30.0-alpha.4
 
 ## [0.30.0-alpha.3] - 2026-12-24
 
