@@ -133,7 +133,6 @@ function imageRefsOfWithdraw(attachments: readonly unknown[]): readonly MessageI
  * @param session - the live session face the rewind targets.
  * @param target - the target user message: its seq, or its durable message id.
  * @param mode - `conversation` (context only) or `both` (context + files).
- * @param isMainViewSession - fill only the session the main view retains.
  * @param setComposerText - writes one session's composer draft.
  * @param restoreImages - restores the target's images into the composer draft.
  * @param failureText - localizes one stable contract failure code.
@@ -142,7 +141,6 @@ export async function runRewindAndFill(
   session: SessionFace,
   target: RewindTarget,
   mode: 'conversation' | 'both',
-  isMainViewSession: (sessionId: string) => boolean,
   setComposerText: (sessionId: string, text: string) => boolean,
   restoreImages?: (sessionId: string, images: readonly MessageImageRef[]) => Promise<void>,
   failureText?: (code: string) => string,
@@ -174,9 +172,6 @@ export async function runRewindAndFill(
   if (result.value.files?.applied === false) {
     rewindLog.warn('refill', `file effect unavailable for ${target}: ${result.value.files.reason}`)
   }
-  // The user may have switched sessions while the commit ran — fill only the
-  // composer of the session the rewind actually happened in.
-  if (!isMainViewSession(session.sessionId)) return
   // Restore the withdrawn message's images FIRST: adding draft attachments
   // never clobbers an in-progress draft, so this is NOT gated by the
   // empty-composer guard below. Best-effort — a restore failure leaves the text
