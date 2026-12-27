@@ -8,9 +8,49 @@ and the release steps are documented in
 
 ## [Unreleased]
 
-> 适配 DSH `>=0.4.0-alpha.1 <0.5.0-0`（内测版）
+> 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0-alpha.4...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0...vNEXT
+
+## [0.30.0] - 2026-12-27
+
+> 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
+
+本版汇总了自 `v0.29.0` 以来的主要变更。
+
+### 问题修复
+
+- **被拒绝或失败的文件写入不再进入检查点。** 文件首次触碰的改动前状态只在宿主确认实际变更后提交，沙箱或其他策略拒绝、未实际落盘的写入不会生成可还原记录。（GHSA-25cq-78h3-3hjh；#132）@SiriLee @BlueGene89
+- **side 会话支持回退，回退后正确回填输入框。** 此前 side 会话被排除在回退入口外；现在回退按钮与 `/rewind` 在 side 会话中照常可用，被撤回的文字与图片也会回到该会话的输入框（#130）。回退只影响该 side 会话自己的日志与模型上下文，父会话不变，文件还原仍作用于共享工作区。（#131）（#135）@SiriLee
+- **非法 `seq` 按目标不存在处理。** 负数等非法 `seq` 返回 `target-missing`，不再落入内部错误。 @SiriLee
+- **还原结果里的跳过与失败路径按路径排序。** 两项列表输出顺序稳定。 @SiriLee
+
+### 其他变更
+
+- **兼容性目标对齐 DSH `0.4.0-rc.1`。** `engines.dsh` 与 `@deepseek-ai/dsh-*` peers 改为 `>=0.4.0-rc.1 <0.5.0-0`，旧 0.4 alpha 宿主与 0.3.x 线宿主在加载阶段被拒绝。 @SiriLee
+- **插件详情改为纯文本指南。** 详情文档改写为面向用户的文字指南，SVG 配图不再随包分发；README 中的预览图保留。 @SiriLee
+- **检查点存储异常路径加固。** 只读文件产生的版本文件保持可写，自动清理可正常删除；需要丢弃不兼容存储时，删除失败会直接报错，不再继续。 @SiriLee
+
+---
+
+> DSH `>=0.4.0-rc.1 <0.5.0-0` supported
+
+This release summarizes the main changes since `v0.29.0`.
+
+### Bug Fixes
+
+- **Denied or failed file writes no longer enter checkpoints.** A first-touch pre-touch state is committed only after the host reports the actual mutation; writes denied by the sandbox or otherwise not completed leave no restorable record. (GHSA-25cq-78h3-3hjh; #132) @SiriLee @BlueGene89
+- **Side conversations now support rewind and refill the composer afterwards.** They were excluded from the rewind entries before; the rewind action and `/rewind` now work in a side conversation, and the withdrawn text and images return to its composer (#130). A rewind changes only that side conversation's own log and model context, leaving the parent untouched; file restore still operates on the shared workspace. (#131) (#135) @SiriLee
+- **An invalid `seq` is reported as a missing target.** A negative or otherwise invalid `seq` returns `target-missing` instead of an internal error. @SiriLee
+- **Skipped and failed restore paths are sorted by path.** Both lists now come out in a stable order. @SiriLee
+
+### Chores
+
+- **Align the compatibility target with DSH `0.4.0-rc.1`.** `engines.dsh` and the `@deepseek-ai/dsh-*` peers move to `>=0.4.0-rc.1 <0.5.0-0`, so older 0.4 alpha hosts and 0.3.x-line hosts are refused at load. @SiriLee
+- **The plugin detail is now a text-only guide.** The detail documents are rewritten as user-facing text guides and the SVG previews are no longer shipped in the package; the README previews stay. @SiriLee
+- **Hardened checkpoint store failure paths.** Version files copied from read-only sources stay writable, so automatic cleanup can delete them; when incompatible storage has to be discarded, a failed removal now surfaces an error instead of continuing. @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.29.0...v0.30.0
 
 ## [0.30.0-alpha.4] - 2026-12-25
 
