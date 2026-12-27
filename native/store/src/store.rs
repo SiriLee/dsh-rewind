@@ -37,7 +37,6 @@ pub enum WarningCode {
     StoreFormatUnsupported,
     SessionFormatMismatch,
     CheckpointCorrupt,
-    GcFailed,
     ProbeFailed,
     NoLocationPin,
     CopyFailed,
@@ -541,15 +540,7 @@ impl StoreCore {
             state.last_time = latest.checkpoint.time;
         }
         state.current_file = None;
-        let mut gc_warnings = match self.gc(session_id, state) {
-            Ok(warnings) => warnings,
-            Err(error) => vec![warning(
-                WarningCode::GcFailed,
-                session_id,
-                Some(error.to_string()),
-            )],
-        };
-        warnings.append(&mut gc_warnings);
+        warnings.extend(self.gc(session_id, state));
         Ok(())
     }
 
@@ -567,7 +558,7 @@ impl StoreCore {
         }
     }
 
-    fn gc(&self, session_id: &str, state: &SessionState) -> StoreResult<Vec<StoreWarning>> {
+    fn gc(&self, session_id: &str, state: &SessionState) -> Vec<StoreWarning> {
         let mut warnings = Vec::new();
         let retained_files: HashSet<PathBuf> = state
             .order
@@ -632,7 +623,7 @@ impl StoreCore {
                 .session_dir(session_id)
                 .join(format!("{META_FILE}.tmp")),
         );
-        Ok(warnings)
+        warnings
     }
 
     fn ensure_meta(&self, session_id: &str, session_version: f64) -> StoreResult<()> {
@@ -849,15 +840,7 @@ impl StoreCore {
         state.last_time = last_time;
         state.current_file = current_file;
         self.trim_retained(&mut state);
-        let gc_warnings = match self.gc(session_id, &state) {
-            Ok(warnings) => warnings,
-            Err(error) => vec![warning(
-                WarningCode::GcFailed,
-                session_id,
-                Some(error.to_string()),
-            )],
-        };
-        warnings.extend(gc_warnings);
+        warnings.extend(self.gc(session_id, &state));
         Ok(LoadResult { warnings })
     }
 
@@ -882,13 +865,7 @@ impl StoreCore {
                 warnings: stage.warnings,
             });
         };
-        let mut result = self.commit_first_touch(session_id, &token)?;
-        if !stage.warnings.is_empty() {
-            let mut warnings = stage.warnings;
-            warnings.extend(result.warnings);
-            result.warnings = warnings;
-        }
-        Ok(result)
+        self.commit_first_touch(session_id, &token)
     }
 
     pub fn stage_first_touch(&self, session_id: &str, path: &str) -> StoreResult<StageResult> {

@@ -67,9 +67,9 @@ manifests per session.
 - **Warnings** — `{ code, subject, detail? }` with the stable codes
   `legacy-data-ignored`, `meta-missing`, `meta-corrupt`, `store-too-new`,
   `store-format-unsupported`, `session-format-mismatch`, `checkpoint-corrupt`,
-  `gc-failed`, `probe-failed`, `no-location-pin`, `copy-failed`,
-  `remove-failed`. The store never returns localized text; the host renders it
-  with `formatStoreWarning` (`src/store-warnings.ts`).
+  `probe-failed`, `no-location-pin`, `copy-failed`, `remove-failed`. The store
+  never returns localized text; the host renders it with `formatStoreWarning`
+  (`src/store-warnings.ts`).
 - **Errors** — a newer store throws `UnknownStoreVersionError` with
   `code: 'store-version-unsupported'`, `version` and `source`; the host tests it
   with `isUnknownStoreVersionError` (by code/version/source shape, not class

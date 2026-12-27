@@ -111,7 +111,6 @@ export type StoreWarningCode =
   | 'store-format-unsupported'
   | 'session-format-mismatch'
   | 'checkpoint-corrupt'
-  | 'gc-failed'
   | 'probe-failed'
   | 'no-location-pin'
   | 'copy-failed'

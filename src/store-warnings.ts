@@ -13,7 +13,6 @@ const TEXT: Record<StoreWarningCode, (warning: StoreWarning) => string> = {
   'store-format-unsupported': warning => `checkpoint storage for ${warning.subject} discarded: store format ${warning.detail ?? ''} is not supported`,
   'session-format-mismatch': warning => `checkpoint storage for ${warning.subject} discarded: session format mismatch (current vs stored: ${warning.detail ?? ''})`,
   'checkpoint-corrupt': warning => `corrupt checkpoint ${warning.detail ?? ''} discarded for ${warning.subject}`,
-  'gc-failed': warning => `checkpoint GC failed for ${warning.subject}: ${warning.detail ?? ''}`,
   'probe-failed': warning => `checkpoint probe failed for ${warning.subject}: ${warning.detail ?? ''}`,
   'no-location-pin': warning => `checkpoint skipped ${warning.subject}: no location pin`,
   'copy-failed': warning => `checkpoint copy failed for ${warning.subject}: ${warning.detail ?? ''}`,
