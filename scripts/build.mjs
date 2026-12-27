@@ -13,7 +13,7 @@
  *                   plus React (the settings card): `react` and
  *                   `react/jsx-runtime` stay external so the injected
  *                   `require` resolves them from the harness web profile's
- *                   module graph (the profile ships React 18).
+ *                   module graph (the profile ships React 19).
  *
  * Type checking is a separate step (`npm run typecheck`, tsc --noEmit); this
  * script only transpiles (esbuild) and runs smoke checks: both outputs must
@@ -81,7 +81,7 @@ await build({
   bundle: true,
   // React (with react-dom, for the pending layer's portal) and the harness's
   // client UI primitives stay external: the web profile's frozen module table
-  // (PLATFORM_MODULES) resolves these from the harness installation — React 18
+  // (PLATFORM_MODULES) resolves these from the harness installation — React 19
   // plus the shell's own primitives instance, whose styles the shell has already
   // injected. `dsh.client.external` needs no declaration for a baseline module:
   // it only lists requests BEYOND that baseline.

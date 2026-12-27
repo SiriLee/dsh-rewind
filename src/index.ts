@@ -808,7 +808,7 @@ export function apply(ctx: Context, config?: Config): void {
   }, { prepend: true, global: true })
 
   // Read-only queries travel over exact `/api` routes; the Fetch registry does
-  // not read `webServer` from Connection's own context. See audit U10.
+  // not read `webServer` from Connection's own context.
   ctx.inject(['connection'], (scope) => {
     const connection = (scope as unknown as { readonly connection?: RewindFetchHost }).connection
     if (connection === undefined) return

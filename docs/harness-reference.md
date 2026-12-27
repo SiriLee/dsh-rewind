@@ -46,7 +46,7 @@ Also in the harness repo's `docs/`: `persistence-catalog.md` (full
 | `SessionEventMap`, `SurfaceOp` | [packages/core/session/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/types.ts) |
 | `Session.header.version` / `SESSION_FORMAT_VERSION` | [packages/core/session/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/src/types.ts) |
 | `createUserMessage`, `UserMessage.id`, `MessageSource` | [packages/llm/llm/src/message.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm/src/message.ts) |
-| `CommandContribution`, `CommandUiContract` | [packages/client/ui-commands/src/client/contract.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-commands/src/client/contract.ts) |
+| `CommandContribution`, `CommandUiContract` | [packages/client/commands/src/types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/commands/src/types.ts), [packages/client/commands/src/client/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/commands/src/client/index.ts) |
 | `Agent` (`status` / `session`) | [packages/core/agent/src/runtime-types.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent/src/runtime-types.ts) |
 | `agent/pre-step` waterfall, `step()` ordering | [packages/core/agent-loop/src/agent.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent-loop/src/agent.ts) |
 | `inbox.claim` batch shape | [packages/core/agent-loop/src/inbox.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent-loop/src/inbox.ts) |

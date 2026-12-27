@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | `snapshotDir` | 默认快照目录 | 快照目录覆盖项 |
 | `maxFileBytes` | `8388608`（8 MiB） | 单文件检查点上限 |
-| `dshHome` | `$DSH_HOME` | DSH 数据目录覆盖项 |
+| `dshHome` | `$DSH_HOME`（未设置时 `~/.dsh`） | DSH 数据目录覆盖项 |
 | `uiOwner` | `auto` | `self` 忽略其他插件的界面接管 |
 
 ## 数据存储

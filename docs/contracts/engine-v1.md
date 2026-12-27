@@ -103,7 +103,7 @@ own configuration read.
 | --- | --- |
 | `oversized` | The current file exceeds the per-file backup cap. |
 | `parent-changed` | The recorded parent directory no longer resolves to its captured location. |
-| `unsafe` | The path resolves outside the workspace, or is a symlink/hard link. |
+| `unsafe` | The path is not a single regular file (symlink, hard link, directory, etc.). |
 | `missing` | No recorded state exists for this path at or after the target. |
 
 `preview` is read-only and repeatable; it produces no rewind or restore effect.
@@ -309,7 +309,8 @@ is a valid target: the operation withdraws the message itself.
   second pass finds an empty diff). `conversation` commits cannot be replayed:
   the marker moves the head, so the second commit is `head-changed`.
 - The workspace is not bound: external changes after preview are reconciled per
-  path and appear as `skipped`, not as a whole-commit refusal.
+  path at commit time; the checkpoint state replaces changed content, and
+  refused paths are reported as `skipped`, never as a whole-commit refusal.
 
 ### 7.5 Side effects and what is not undone
 

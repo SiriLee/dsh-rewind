@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Validate bundle preview SVGs: every docs/preview*.svg is a self-contained
+ * Validate repository preview SVGs: every docs/preview*.svg is a self-contained
  * 640×360 illustration, with an English and Chinese pair, no executable or
  * external content, at most 1 MiB together. Mirrors the upstream plugin-preview
  * checks without adding a DOM dependency.

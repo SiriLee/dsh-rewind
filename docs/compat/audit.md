@@ -62,8 +62,7 @@ labels mark choices, not limitations.
 so a cut is a visible user turn with the constant `(empty message)` placeholder
 (a truly empty user message is rejected by strict OpenAI-compatible gateways,
 #21). **Impact:** that constant is the only thing that reaches the model context;
-no behavioral side effect. **Stance:** no compensation; old marker shapes stay
-readable.
+no behavioral side effect. **Stance:** no compensation.
 
 **U2 · Upstream gap — no action seat on steering rows; maintenance watch.**
 Durable user rows have `conversation.chat.user-actions` and the plugin seats its
@@ -119,11 +118,9 @@ resolver filter; `.volatile()` relies on the `schemastery` peer floor. **Impact:
 only an install that shadows an older copy is affected; true of any plugin.
 **Stance:** keep the floor; never treat the range as enforcement.
 
-**U10 · Upstream defect — no longer used, no plugin impact.**
-`connection.rpc.handle` registers through the Connection owner's context rather
-than the caller's. **Impact:** none now — the v1 contract routes use exact
-`/api` routes and never read `owner.webServer`. **Stance:** no
-compensation; reported upstream.
+**U10 · Archived upstream defect — no plugin impact.**
+Host Connection registrations now belong to the caller fiber; the v1 contract
+routes use exact `/api` routes. **Impact:** none. **Stance:** none.
 
 **U11 · Upstream constraint — display only, paged loading.**
 `paginate` counts append-origin messages, not `visibility`; hidden rows keep

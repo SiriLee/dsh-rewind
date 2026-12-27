@@ -14,8 +14,8 @@
 Conversation rewind is the product. File restore is an accessory: a rewind
 usually means "undo what that turn did to the files too", and a checkpoint
 is enough for that. The plugin is not a workspace history system, a session
-manager, or a toolkit other plugins build on, and it does not grow into one.
-It is one plugin in an agent's workflow, not the workflow itself.
+manager, or a general plugin framework. It is one plugin in an agent's
+workflow, not the workflow itself.
 
 Two rules keep it small:
 

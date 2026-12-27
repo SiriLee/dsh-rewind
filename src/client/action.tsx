@@ -1,9 +1,10 @@
 /**
  * The ↶ action button: the one message-action control this plugin renders.
  *
- * The A2 mount injects it as a React child of a durable row's actions row; the
- * pending layer (`pending-mount.tsx`) portals the same button, with the retract
- * copy and a marker, into an unclaimed steering bubble.
+ * Durable user rows use the official `conversation.chat.user-actions` slot; the
+ * steering takeover (`mount.tsx`) mounts it in the steering row's actions row;
+ * the pending layer (`pending-mount.tsx`) portals the same button, with the
+ * retract copy and a marker, into an unclaimed steering bubble.
  *
  * The action only records intent: a click opens the popover variant, which
  * confirms and runs the v1 commit or the queue mutation (see `popover.ts`,

@@ -24,7 +24,7 @@ In-window conversation rewind to any earlier user message. No forking, no window
 | --- | --- | --- |
 | `snapshotDir` | Default snapshot directory | Snapshot directory override |
 | `maxFileBytes` | `8388608` (8 MiB) | Per-file checkpoint cap |
-| `dshHome` | `$DSH_HOME` | DSH data directory override |
+| `dshHome` | `$DSH_HOME` (fallback `~/.dsh`) | DSH data directory override |
 | `uiOwner` | `auto` | `self` ignores another plugin's interface takeover |
 
 ## Storage
