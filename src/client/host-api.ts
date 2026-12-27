@@ -14,16 +14,6 @@ import { rewindLog } from './log.ts'
 
 const TIMEOUT_MS = 8000
 
-/** Stable failure codes the v1 routes can return. */
-export type ContractErrorCode =
-  | 'bad-request'
-  | 'session-not-found'
-  | 'target-missing'
-  | 'head-changed'
-  | 'turn-running'
-  | 'commit-in-flight'
-  | 'internal'
-
 /** Why the file effect cannot run for a target. */
 export type AvailabilityReason = 'no-checkpoint' | 'store-unsupported'
 

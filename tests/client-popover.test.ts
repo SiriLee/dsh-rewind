@@ -204,7 +204,7 @@ describe('openPopover (the pending retract confirmation)', () => {
       preview: 'pending text',
       anchor,
       t,
-      retract: { itemId: 'item-1', text: 'pending text' },
+      retract: true,
       onRetract,
     })
     return { anchor, onRetract }

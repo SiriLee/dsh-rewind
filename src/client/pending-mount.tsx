@@ -177,7 +177,7 @@ function RetractButton({ target, sessionId, deps }: {
       anchor,
       placement: 'below',
       t: deps.t,
-      retract: { itemId: target.itemId, text: target.text },
+      retract: true,
       onRetract: () => { void retractPending(session, target.itemId, target.text, deps.setComposerText, deps.restoreImages) },
     })
   }

@@ -50,7 +50,7 @@ export interface PopoverOptions {
   /** Return the keyboard to this session's composer when the popover closes. */
   readonly focusComposer?: (sessionId: string) => void
   /** Pending variant: retract a pre-sent steering message (single-confirm flow). */
-  readonly retract?: { readonly itemId: string; readonly text: string | null }
+  readonly retract?: true
   /** Pending variant: executed after the retract confirm closes the popover. */
   readonly onRetract?: () => void
 }
@@ -181,7 +181,6 @@ function moveFocusByKey(root: HTMLElement, event: KeyboardEvent): boolean {
 interface DurablePopoverOptions {
   readonly session: SessionFace
   readonly target: RewindTarget
-  readonly anchor: HTMLElement
   readonly t: Translate
   readonly onRewind: (mode: 'conversation' | 'both') => void
   readonly checkpointingEnabled: boolean
@@ -438,7 +437,6 @@ export function openPopover(opts: PopoverOptions): void {
   const durableOpts: DurablePopoverOptions = {
     session,
     target,
-    anchor,
     t,
     onRewind,
     checkpointingEnabled: opts.checkpointingEnabled !== false,

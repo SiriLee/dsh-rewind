@@ -21,11 +21,10 @@ export { REWIND_MARKER_SOURCE } from './marker.ts'
 
 /** Expected failure codes; each maps to a concise human outcome. */
 export type RewindErrorCode =
-  | 'no-user-messages'
   | 'not-a-user-message'
   | 'not-on-surface'
 
-/** A typed rewind failure. The host renders `code` into user-facing copy. */
+/** A typed rewind failure. */
 export class RewindError extends Error {
   constructor(
     readonly code: RewindErrorCode,

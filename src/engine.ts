@@ -320,7 +320,6 @@ export class RewindEngine {
     readonly seq: number
     readonly headSeq: number
     readonly mode: RewindMode
-    readonly signal?: AbortSignal
   }): Promise<EngineResult<CommitValue>> {
     const { agent, mode } = input
     const session = agent.session
@@ -355,13 +354,10 @@ export class RewindEngine {
         }
         if (agent.status !== 'idle') {
           agent.cancel({ kind: 'user' }, { keepInbox: true })
-          const stopped = await waitForAgentIdle(agent, input.signal)
+          const stopped = await waitForAgentIdle(agent, undefined)
           if (!stopped) {
             throw new EngineFailureError('turn-running', 'the running turn did not stop in time')
           }
-        }
-        if (input.signal?.aborted === true) {
-          throw new EngineFailureError('turn-running', 'the commit was cancelled')
         }
         // Plan after quiescence: a tool result appended while the turn stopped
         // belongs to the withdrawn surface and must be inside the marker range.
