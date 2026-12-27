@@ -11,7 +11,7 @@
  *
  * @module tests/support/ui-primitives-stub
  */
-import { cloneElement, createElement, useState, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, createElement, type ReactElement, type ReactNode } from 'react'
 
 /** The real device check; defaults to desktop. */
 export function isMobileDevice(): boolean {
@@ -311,8 +311,6 @@ export function SettingsValueField(props: {
   readonly onEdit: (text: string) => void
   readonly onReset: () => void
 }): ReactNode {
-  const [helpOpen] = useState(false)
-  void helpOpen
   return createElement('div', { className: 'settings-field' },
     createElement('label', { htmlFor: props.id }, props.label),
     props.overridden
@@ -335,4 +333,3 @@ export function SettingsValueField(props: {
       : createElement('p', null, props.hint),
   )
 }
-
