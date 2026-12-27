@@ -775,7 +775,10 @@ impl StoreCore {
         let result = (|| -> io::Result<u64> {
             let _ = remove_file_force(&temp);
             copy_exclusive(Path::new(path), &temp)?;
-            let size = fs::metadata(&temp)?.len();
+            let metadata = fs::metadata(&temp)?;
+            let size = metadata.len();
+            // Version files are store-internal and must stay deletable by GC.
+            chmod_best_effort(&temp, mode_of(&metadata) | 0o200);
             fs::rename(&temp, &destination)?;
             Ok(size)
         })();
