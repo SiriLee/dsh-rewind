@@ -389,7 +389,11 @@ export class RewindEngine {
   /** Resolve one seq to its human user message, or `target-missing`. */
   private async targetEventOf(session: Session, seq: number): Promise<void> {
     // A one-event window: the pre-reservation check never needs the whole log.
-    const [event] = await session.readEvents(SessionLogOffset(seq), SessionLogOffset(seq + 1))
+    const index = seq === 0 ? 0 : seq
+    if (!Number.isSafeInteger(index) || index < 0 || index >= Number.MAX_SAFE_INTEGER) {
+      throw new EngineFailureError('target-missing', `no human user message at seq ${seq}`)
+    }
+    const [event] = await session.readEvents(SessionLogOffset(index), SessionLogOffset(index + 1))
     if (event === undefined || !isHumanUserMessageEvent(event)) {
       throw new EngineFailureError('target-missing', `no human user message at seq ${seq}`)
     }
