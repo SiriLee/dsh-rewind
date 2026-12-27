@@ -618,13 +618,10 @@ interface CleanupGate {
 }
 
 /**
- * Lazy auto-cleanup gate. The first session activity of a mount (a user
- * message or a tool call) checks the live policy and, when enabled, runs the
- * sweep. After that the mount does not check again; a restart or remount
- * resets the gate. Runs in the background (voided by callers) and NEVER
- * rejects: an unavailable config fail-closes (deletes nothing) and logs, and a
- * prune failure logs — neither blocks the activity that triggered it. The
- * active `sessionId` is the one directory that must never be pruned.
+ * Lazy auto-cleanup gate: the first session activity of a mount (a user message
+ * or a tool call) runs the sweep at most once. After that the mount does not
+ * check again; a restart or remount resets the gate. Runs in the background
+ * (voided by callers).
  *
  * Each `apply` owns its gate, so a live disable → enable round trip gets a
  * fresh check instead of inheriting another mount's "already checked" latch.
@@ -680,8 +677,7 @@ async function readCleanupPolicy(
 }
 
 /**
- * Mount the checkpoint pipeline and the automatic cleanup trigger: dense
- * manifests at `agent/pre-step` and first-touch rows at `tools/execute`.
+ * Mount the checkpoint pipeline and the automatic cleanup trigger.
  *
  * The checkpoint pipeline mounts through a dynamic
  * `ctx.inject(['fs', 'workingDirectory'])`:
@@ -694,8 +690,6 @@ async function readCleanupPolicy(
  * First touches are staged in `tools/execute` (the around-dispatch stage), NOT
  * in `tools/pre-execute`: a pre-execute `{ kind: 'ask' }` short-circuit from
  * another plugin (e.g. dsh-edit-approval) skips later pre-execute listeners.
- * After the body, only the paths the tracked call reports through `fs/observed`
- * are committed; the rest are discarded.
  *
  * @param ctx - context carrying `tools` and an optional `fs`.
  * @param config - resolved plugin config: the store options (`snapshotDir`,
@@ -751,12 +745,8 @@ export function apply(ctx: Context, config?: Config): void {
     }
   }, { global: true })
 
-  // Pre-step is the message boundary: after `next()` so a rejected step or a
-  // later listener's rewrite is honored, before `step()` appends the user
-  // messages and before any model/tool work. `prepend` makes this the
-  // outermost listener, so the decision is final. The boundary only needs the
-  // store, so it is registered globally: a missing or remounted fs service
-  // cannot silently stop checkpoint creation.
+  // Registered globally: the boundary only needs the store, so a missing or
+  // remounted fs service cannot stop checkpoint creation.
   ctx.on('agent/pre-step', async ({ agent }, next) => {
     const decision = await next()
     if (decision.kind !== 'enter' || lifecycle.signal.aborted) return decision

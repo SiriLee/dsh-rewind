@@ -26,7 +26,7 @@ npm run build          # esbuild host/client + declarations, stages native addon
 npm run check          # full gate: Rust format/lint + typecheck + build + test + verify:host + pack check
 npm run typecheck      # tsc --noEmit (host / client / client-test)
 npm test               # vitest: unit + compatibility suites (needs built lib/native)
-npm run verify:host    # end-to-end host verification (full check suite)
+npm run verify:host    # end-to-end verification of the built artifact
 ```
 
 `prepack` verifies the native target set and runs the build, so `npm pack` /

@@ -13,7 +13,6 @@ import { rewindLog } from './log.ts'
 /** Why a takeover was refused; diagnostic only, never thrown or exported. */
 type TakeoverRefusal = 'native-owner' | 'already-taken' | 'withdraw-failed' | 'unloaded'
 
-/** Log one refused takeover. Callers branch on `null`, not on this reason. */
 function logRefusal(reason: TakeoverRefusal): void {
   rewindLog.warn('command', `the command takeover was not granted: ${reason}`)
 }
@@ -39,7 +38,6 @@ export interface RewindCommandFace {
   readonly commands: RewindCommands
 }
 
-/** Inputs the face needs from the client plugin. */
 export interface CommandFaceOptions {
   /** The engine's client commands, in registration order. */
   readonly contributions: readonly CommandContribution[]
@@ -51,7 +49,6 @@ export interface CommandFaceOptions {
   readOwner(): UiOwner
 }
 
-/** The engine-owned face plus the teardown the client fiber runs on unload. */
 export interface CommandFace {
   readonly service: RewindCommandFace
   dispose(): void
@@ -68,7 +65,6 @@ interface LiveCommand {
  * A refused registration costs only that name. The returned `dispose` removes
  * the commands with the client fiber and invalidates a held permission.
  * @param options - the engine commands, the command registry and the owner policy.
- * @returns the exposed service and its unload hook.
  */
 export function createCommandFace(options: CommandFaceOptions): CommandFace {
   const live = new Map<string, LiveCommand>()

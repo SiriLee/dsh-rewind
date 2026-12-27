@@ -179,8 +179,9 @@ when content is restored.
 | Fork / new session id | A new session id gets an empty store and does not inherit file history |
 | Symlinks and hard links | Not captured when first seen; a tracked path that later becomes a symlink, hard link or other non-regular file is skipped and reported on restore |
 | Repointed parent | A parent directory that resolves somewhere other than its captured location is skipped and reported |
-| Crash during restore | Each file is replaced atomically, but the pass is not one cross-file transaction; a crash can leave some files restored and others not. Running the same rewind again converges |
-| Power loss | No fsync; the last checkpoint write can be lost, and the next boundary rebuilds it |
+
+Crash and power-loss durability are covered in [the store format](../format.md)
+and [security model](../security-model.md).
 
 ## 7. Why the boundary sits here
 
