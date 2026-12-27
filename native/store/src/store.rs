@@ -418,7 +418,7 @@ impl StoreCore {
                     .any(|name| name == CHECKPOINTS_DIR || name == VERSIONS_DIR)
                 {
                     warnings.push(warning(WarningCode::MetaMissing, session_id, None));
-                    self.discard_new_storage(session_id);
+                    self.discard_new_storage(session_id)?;
                 }
                 return Ok(());
             }
@@ -429,13 +429,13 @@ impl StoreCore {
             Ok(value) => value,
             Err(_) => {
                 warnings.push(warning(WarningCode::MetaCorrupt, session_id, None));
-                self.discard_new_storage(session_id);
+                self.discard_new_storage(session_id)?;
                 return Ok(());
             }
         };
         let Some(meta) = parse_meta(&parsed) else {
             warnings.push(warning(WarningCode::MetaCorrupt, session_id, None));
-            self.discard_new_storage(session_id);
+            self.discard_new_storage(session_id)?;
             return Ok(());
         };
         if meta.store > CURRENT_STORE_VERSION {
@@ -451,7 +451,7 @@ impl StoreCore {
                 session_id,
                 Some(meta.store.to_string()),
             ));
-            self.discard_new_storage(session_id);
+            self.discard_new_storage(session_id)?;
             return Ok(());
         }
         if meta.session_format != session_version {
@@ -460,7 +460,7 @@ impl StoreCore {
                 session_id,
                 Some(format!("{session_version} vs {}", meta.session_format)),
             ));
-            self.discard_new_storage(session_id);
+            self.discard_new_storage(session_id)?;
             return Ok(());
         }
 
@@ -544,11 +544,12 @@ impl StoreCore {
         Ok(())
     }
 
-    fn discard_new_storage(&self, session_id: &str) {
+    fn discard_new_storage(&self, session_id: &str) -> StoreResult<()> {
         let dir = self.session_dir(session_id);
         for name in [META_FILE, CHECKPOINTS_DIR, VERSIONS_DIR] {
-            let _ = remove_path_force(&dir.join(name), true);
+            remove_path_force(&dir.join(name), true)?;
         }
+        Ok(())
     }
 
     fn trim_retained(&self, state: &mut SessionState) {
