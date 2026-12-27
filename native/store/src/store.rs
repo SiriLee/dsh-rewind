@@ -1368,6 +1368,8 @@ impl StoreCore {
                 }),
             }
         }
+        skipped.sort_by(|a, b| compare_utf8(&a.path, &b.path));
+        failed.sort_by(|a, b| compare_utf8(&a.path, &b.path));
         Ok(RestoreOutcome {
             restored,
             deleted,
