@@ -193,6 +193,24 @@ describe('safety rules', () => {
     expect(await readFile(join(outside, 'a.txt'), 'utf8')).toBe('victim')
   })
 
+  it.runIf(posixOnly)('skips a path whose parent directory was replaced by a link to an ancestor', async () => {
+    await prepare(['m1', 'm2'])
+    await checkpoint(['m1'])
+    const dir = join(ws, 'x')
+    const file = join(dir, '.ssh', 'authorized_keys')
+    await mkdir(join(dir, '.ssh'), { recursive: true })
+    await writeFile(file, 'text from turn 1')
+    await capture(file)
+    await checkpoint(['m2'])
+
+    await rm(dir, { recursive: true })
+    await symlink(root, dir)
+
+    const outcome = await store.restoreAfter(sessionId, 'm1')
+    expect(outcome.skipped).toContainEqual({ path: file, reason: 'parent' })
+    await expect(stat(join(root, '.ssh', 'authorized_keys'))).rejects.toThrow()
+  })
+
   it('skips a currently over-cap tracked file', async () => {
     store = new SnapshotStore(storeRoot, { maxFileBytes: 4 })
     await prepare(['m1', 'm2'])
