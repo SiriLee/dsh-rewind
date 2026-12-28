@@ -10,7 +10,25 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.1...vNEXT
+
+## [0.30.1] - 2026-12-28
+
+> 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
+
+### 问题修复
+
+- **父目录被替换为指向祖先目录的链接时，回退不再写到工作区之外。** 被追踪文件的父目录不存在时，还原现在要求当前投影位置与捕获时记录的位置完全相等；父目录被换成指向工作区祖先的符号链接会以 `parent` 跳过并报告，修复了 GHSA-67px-g83w-4rv3 位置校验的遗漏。（GHSA-f5vp-j8xr-xx99）@SiriLee @zachariah-mithani
+
+---
+
+> DSH `>=0.4.0-rc.1 <0.5.0-0` supported
+
+### Bug Fixes
+
+- **A rewind no longer writes outside the workspace when a parent directory is replaced by a link to an ancestor.** For a missing parent chain, a restore now requires the current projected location to equal the recorded pin exactly; a parent folder swapped for a symlink to an ancestor of the workspace is skipped and reported as `parent`. This closes the gap left by the location check in GHSA-67px-g83w-4rv3. Tracked as GHSA-f5vp-j8xr-xx99. @SiriLee @zachariah-mithani
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.0...v0.30.1
 
 ## [0.30.0] - 2026-12-27
 
