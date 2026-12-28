@@ -160,8 +160,8 @@ pub fn location_pin(path: &Path) -> Option<String> {
 }
 
 pub fn parent_still_matches(path: &Path, recorded: Option<&str>) -> bool {
-    // A missing parent chain is allowed only while recorded stays strictly
-    // inside the surviving ancestor it was pinned under.
+    // A missing parent chain is allowed only while it would still be recreated
+    // at the recorded location.
     let Some(recorded) = recorded else {
         return false;
     };
@@ -171,19 +171,13 @@ pub fn parent_still_matches(path: &Path, recorded: Option<&str>) -> bool {
         Err(error) if is_enoent(&error) => {}
         Err(_) => return false,
     }
-    let Some(ancestor) = nearest_existing_ancestor(&dir) else {
-        return false;
-    };
-    let Ok(real) = realpath(&ancestor) else {
-        return false;
-    };
-    let Some(real) = absolute_normalized(&real) else {
+    let Some(now) = location_pin(path) else {
         return false;
     };
     let Some(recorded) = absolute_normalized(Path::new(recorded)) else {
         return false;
     };
-    strip_prefix_paths(&real, &recorded).is_some_and(|inside| !inside.as_os_str().is_empty())
+    strip_prefix_paths(&recorded, Path::new(&now)).is_some_and(|rest| rest.as_os_str().is_empty())
 }
 
 pub fn same_file_bytes(a_path: &Path, b_path: &Path) -> io::Result<bool> {
