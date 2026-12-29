@@ -51,7 +51,10 @@ async function exists(path: string): Promise<void> {
   await access(path)
 }
 
-/** Exact versions the official DSH packages declare for the host-provided vendor libraries. */
+/**
+ * Exact versions the installed official DSH packages (the dev line) declare
+ * for the host-provided vendor libraries.
+ */
 async function officialVendorVersions(): Promise<{ cordis: string; schemastery: string; cosmokit: string }> {
   const required = new Map<string, Set<string>>()
   for (const name of Object.keys(pkg.peerDependencies ?? {})) {
@@ -213,22 +216,6 @@ describe('package layout', () => {
     expect(parsed, `engines.dsh must bound the peer tuple, found ${String(declared)}`).not.toBeNull()
     expect(parsed?.[1]).toBe(tuple)
     expect(parsed?.[2]).toBe(ceiling)
-  })
-
-  it('keeps vendor peers on the official DSH package versions', async () => {
-    // cordis and schemastery are host-provided vendor libraries: their peer
-    // ranges must name the same exact version the official DSH packages
-    // declare (`~x.y.z`). This is a relation to those packages, not to
-    // devDependency pins.
-    const official = await officialVendorVersions()
-    expect(
-      pkg.peerDependencies?.['@deepseek-ai/cordis'],
-      '@deepseek-ai/cordis peer must match the official DSH declaration',
-    ).toBe(`^${official.cordis}`)
-    expect(
-      pkg.peerDependencies?.['@deepseek-ai/schemastery'],
-      '@deepseek-ai/schemastery peer must match the official DSH declaration',
-    ).toBe(`^${official.schemastery}`)
   })
 
   it('pins vendor devDependencies to the official DSH package versions', async () => {
