@@ -188,6 +188,16 @@ async function settle(response: Response, route: QueryRoute): Promise<Result> {
   return result
 }
 
+/** Cancel an unread response body so its underlying stream is released. */
+async function discardBody(response: Response): Promise<void> {
+  try {
+    if (response.body) await response.body.cancel()
+    else await response.text()
+  } catch {
+    // Discarding is best effort and must not change the caller's fallback.
+  }
+}
+
 /** Decode one failure envelope without inventing a code. */
 function failure(result: Extract<Result, { ok: false }>): ContractFailure {
   return { kind: 'error', code: result.error.code, message: result.error.message }
@@ -215,7 +225,10 @@ export async function candidatesOverApi(sessionId: string): Promise<readonly Rew
       ...init(AbortSignal.timeout(TIMEOUT_MS)),
       body: JSON.stringify({ sessionId }),
     })
-    if (!response.ok) return undefined
+    if (!response.ok) {
+      await discardBody(response)
+      return undefined
+    }
     const result = await settle(response, 'candidates')
     if (!result.ok) {
       rewindLog.warn('preview', 'candidates request rejected', result.error)

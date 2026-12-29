@@ -10,6 +10,18 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
 
+### 问题修复
+
+- **候选列表读取返回非 2xx 时不再遗留未消费的响应体。** `/rewind` 候选接口返回 404、401、500 等非 2xx 状态时，客户端现在会先取消响应体流再返回空结果，避免桌面端渲染进程因反复遗留未消费响应体而累积 `/dev/shm` 共享内存句柄、耗尽进程文件描述符上限。 @xchrix
+
+---
+
+> DSH `>=0.4.0-rc.1 <0.5.0-0` supported
+
+### Bug Fixes
+
+- **Cancel unread candidate response bodies on non-2xx responses.** When the `/rewind` candidates route returns a non-2xx status such as 404, 401, or 500, the client now cancels the response stream before returning no candidates, so unread bodies no longer accumulate `/dev/shm` shared-memory file descriptors in the desktop renderer toward its file-descriptor limit. @xchrix
+
 **Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.1...vNEXT
 
 ## [0.30.1] - 2026-12-28
