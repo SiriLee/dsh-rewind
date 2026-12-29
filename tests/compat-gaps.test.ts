@@ -147,7 +147,7 @@ describe('G4 token-meter projections (probe: registry fold over a rewound log)',
     // appended last), as a resume would from the durable log.
     const ctx = newDataContext()
     new SessionProjectionRegistry(ctx)
-    await ctx.plugin(TokenMeter)
+    await ctx.use(TokenMeter)
     const rebuilt = (log: readonly SessionEvent[]): Session =>
       newSession(session.id, log, undefined, undefined, undefined, ctx.sessionData)
     const after = ctx.sessionProjections.snapshot(rebuilt(events))
