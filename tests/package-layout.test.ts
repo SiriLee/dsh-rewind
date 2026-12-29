@@ -51,10 +51,7 @@ async function exists(path: string): Promise<void> {
   await access(path)
 }
 
-/**
- * Exact versions the installed official DSH packages (the dev line) declare
- * for the host-provided vendor libraries.
- */
+/** Exact versions the official DSH packages declare for the host-provided vendor libraries. */
 async function officialVendorVersions(): Promise<{ cordis: string; schemastery: string; cosmokit: string }> {
   const required = new Map<string, Set<string>>()
   for (const name of Object.keys(pkg.peerDependencies ?? {})) {

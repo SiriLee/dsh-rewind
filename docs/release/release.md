@@ -85,6 +85,13 @@ The declaration is not the verification record: that is the Targeted version in
 `docs/compat/audit.md`, moved each release by pointing the `@deepseek-ai/dsh-*`
 devDependencies at the new version and running `npm run check`.
 
+Peer and devDependency lines are independent: `devDependencies` always track the
+latest verified release and run ahead, while the peers and `engines.dsh` declare
+the admitted, actually adapted range and move only when it stops fitting. Vendor
+peers (`@deepseek-ai/cordis`, `@deepseek-ai/schemastery`) move only together
+with the `@deepseek-ai/dsh-*` entries of the same line, never independently; on
+the dev line they follow the official DSH package declarations.
+
 ## Versioned-line release model
 
 **One release targets one DSH version line.** The plugin's own version is
