@@ -129,6 +129,74 @@ describe('candidatesOverApi (internal picker read)', () => {
     stubFetch(async () => jsonResponse({ ok: true, value: { candidates: [{ seq: 'x' }] } }))
     await expect(candidatesOverApi('s1')).resolves.toEqual([])
   })
+
+  function trackedStreamResponse(
+    status: number,
+    body: string,
+    options: { closeImmediately?: boolean; rejectCancel?: boolean } = {},
+  ): { response: Response; cancelCount: () => number } {
+    let cancels = 0
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(body))
+        if (options.closeImmediately) controller.close()
+      },
+      async cancel() {
+        cancels += 1
+        if (options.rejectCancel) throw new Error('cancel failed')
+      },
+    })
+    return {
+      response: new Response(stream, { status, headers: { 'content-type': 'application/json' } }),
+      cancelCount: () => cancels,
+    }
+  }
+
+  it('cancels the body on every non-OK response across repeated calls', async () => {
+    const statuses = [404, 401, 500]
+    const tracked: Array<{ response: Response; cancelCount: () => number }> = []
+    const fetchMock = stubFetch(async () => {
+      const status = statuses[tracked.length % statuses.length]!
+      const entry = trackedStreamResponse(
+        status,
+        JSON.stringify({ ok: false, error: { code: 'rewind/failed', message: `http ${status}` } }),
+      )
+      tracked.push(entry)
+      return entry.response
+    })
+
+    for (let i = 0; i < 30; i++) {
+      await expect(candidatesOverApi('s1')).resolves.toBeUndefined()
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(30)
+    expect(tracked).toHaveLength(30)
+    for (const entry of tracked) expect(entry.cancelCount()).toBe(1)
+  })
+
+  it('reads a 200 JSON body to completion without cancelling it', async () => {
+    const { response, cancelCount } = trackedStreamResponse(
+      200,
+      JSON.stringify({ ok: true, value: { candidates } }),
+      { closeImmediately: true },
+    )
+    stubFetch(async () => response)
+    await expect(candidatesOverApi('s1')).resolves.toEqual(candidates)
+    expect(cancelCount()).toBe(0)
+  })
+
+  it('returns undefined without throwing when a non-OK body cancellation rejects', async () => {
+    const { response, cancelCount } = trackedStreamResponse(500, 'boom', { rejectCancel: true })
+    stubFetch(async () => response)
+    await expect(candidatesOverApi('s1')).resolves.toBeUndefined()
+    expect(cancelCount()).toBe(1)
+    expect(vi.mocked(console.warn)).not.toHaveBeenCalled()
+  })
+
+  it('returns undefined when a non-OK response has no body', async () => {
+    stubFetch(async () => new Response(null, { status: 503 }))
+    await expect(candidatesOverApi('s1')).resolves.toBeUndefined()
+    expect(vi.mocked(console.warn)).not.toHaveBeenCalled()
+  })
 })
 
 describe('commitOverApi', () => {
