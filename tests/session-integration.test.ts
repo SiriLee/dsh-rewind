@@ -59,14 +59,14 @@ describe('in-place rewind over a real session', () => {
     // The surface ends at the marker.
     expect([...session.surface.nodes]).toEqual([0, 1, 4])
 
-    // The model context is the pre-rewind messages plus the marker as a
+    // The derived history is the pre-rewind messages plus the marker as a
     // present user turn (a `user/message` marker derives to itself).
     const messages = session.deriveMessages()
     expect(messages.length).toBe(3)
     expect((messages[0]!.content[0] as { text: string }).text).toBe('first question')
     expect((messages[1]!.content[0] as { text: string }).text).toBe('first answer')
     expect(messages[2]!.role).toBe('user')
-    expect(messages[2]!.content).toEqual([{ type: 'text', text: '(empty message)' }])
+    expect(messages[2]!.content).toEqual([])
   })
 
   it('regression: a rewind followed by the harness next turn never violates turn-tail ordering', () => {
@@ -89,10 +89,10 @@ describe('in-place rewind over a real session', () => {
     expect(() => assertTurnTailOrdering(session.snapshotEvents())).not.toThrow()
 
     // The rewind cut holds on the model-visible surface: marker, then the
-    // follow-up turn. The marker content is the `(empty message)` placeholder.
+    // follow-up turn.
     const messages = session.deriveMessages()
     expect(messages.length).toBe(3)
-    expect(messages[0]!.content).toEqual([{ type: 'text', text: '(empty message)' }])
+    expect(messages[0]!.content).toEqual([])
     expect((messages[1]!.content[0] as { text: string }).text).toBe('follow-up after rewind')
     expect((messages[2]!.content[0] as { text: string }).text).toBe('follow-up answer')
   })
@@ -110,7 +110,7 @@ describe('in-place rewind over a real session', () => {
     expect([...session.surface.nodes]).toEqual([markerSeq])
     const messages = session.deriveMessages()
     expect(messages.length).toBe(1)
-    expect(messages[0]!.content).toEqual([{ type: 'text', text: '(empty message)' }])
+    expect(messages[0]!.content).toEqual([])
   })
 
   it('withdraws the latest message end to end, then re-sends', () => {
@@ -128,7 +128,7 @@ describe('in-place rewind over a real session', () => {
     const messages = open.deriveMessages()
     expect(messages.length).toBe(3)
     expect((messages[0]!.content[0] as { text: string }).text).toBe('first question')
-    expect(messages[1]!.content).toEqual([{ type: 'text', text: '(empty message)' }])
+    expect(messages[1]!.content).toEqual([])
     expect((messages[2]!.content[0] as { text: string }).text).toBe('the corrected question')
   })
 
@@ -139,7 +139,7 @@ describe('in-place rewind over a real session', () => {
     session.append('user/message', textMessage('follow-up question'), { surfaceOp: 'append' })
     const messages = session.deriveMessages()
     expect(messages.length).toBe(2)
-    expect(messages[0]!.content).toEqual([{ type: 'text', text: '(empty message)' }])
+    expect(messages[0]!.content).toEqual([])
     expect((messages[1]!.content[0] as { text: string }).text).toBe('follow-up question')
     // marker at seq 4, follow-up at seq 5.
     expect([...session.surface.nodes]).toEqual([markerSeq, 5])

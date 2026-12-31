@@ -1044,7 +1044,7 @@ describe('v1 error codes', () => {
     session.append('assistant/message', { turn: 1, step: 1, message: assistant, stream: [] }, { surfaceOp: 'append' })
     const assistantSeq = session.snapshotEvents().at(-1)!.seq
     // A rewind marker replaces the surface from `first` onward; `first` becomes shadowed.
-    session.append('user/message', createUserMessage({ content: [{ type: 'text', text: '(empty message)' }], source: REWIND_MARKER_SOURCE }), {
+    session.append('user/message', createUserMessage({ content: [], source: REWIND_MARKER_SOURCE }), {
       surfaceOp: { op: 'replace', startSeq: first.seq as SessionSeq, endSeq: assistantSeq as SessionSeq },
       sourceEventSeqs: [first.seq, second.seq, assistantSeq] as SessionSeq[],
     })

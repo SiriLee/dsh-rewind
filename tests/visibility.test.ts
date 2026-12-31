@@ -77,7 +77,7 @@ function marker(key: string, markerSeq: number, target: number): Node {
   return node(key, 'context', markerSeq, {
     seq: markerSeq,
     time: 0,
-    content: [{ type: 'text', text: '(empty message)' }],
+    content: [],
     source: { kind: 'dsh-rewind' },
     producer: { role: 'inject', label: 'dsh-rewind' },
     form: null,
@@ -153,7 +153,7 @@ describe('rewind-marker Definition', () => {
     data: {
       id: 'm1',
       source: { kind: 'dsh-rewind' },
-      content: [{ type: 'text', text: '(empty message)' }],
+      content: [],
     },
     surfaceOp: { op: 'replace' },
     sourceEventSeqs: [5, 6],

@@ -57,12 +57,12 @@ Each item starts with its owner and impact. Findings record upstream behavior
 or deliberate design, not plugin defects; **plugin design** / **plugin scope**
 labels mark choices, not limitations.
 
-**U1 · Upstream constraint — the placeholder is all that reaches the model.**
+**U1 · Upstream constraint — the empty marker stays in derived history.**
 `assistant/message` cannot carry `sourceEventSeqs` and no other carrier exists,
-so a cut is a visible user turn with the constant `(empty message)` placeholder
-(a truly empty user message is rejected by strict OpenAI-compatible gateways,
-#21). **Impact:** that constant is the only thing that reaches the model context;
-no behavioral side effect. **Stance:** no compensation.
+so a cut is an empty `user/message`. DSH derives it as a user node; see
+[architecture](../architecture.md) for what reaches the model. **Impact:** the
+marker does not reach the model on the main routes; no behavioral side effect.
+**Stance:** no compensation.
 
 **U2 · Upstream gap — no action seat on steering rows; maintenance watch.**
 Durable user rows have `conversation.chat.user-actions` and the plugin seats its

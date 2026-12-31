@@ -108,14 +108,13 @@ Key invariants:
 
 - **The log is append-only.** The marker is the *only* mutation: it cuts the
   model-visible surface, never the raw history (search/export still see it).
-- **The marker content is a constant `(empty message)` placeholder.** It carries
-  the dsh-rewind plugin source and is a `user/message`, the only surface type
-  that can cite the shadowed seqs (`sourceEventSeqs`) — `assistant/message` can
-  no longer carry them (v2). It derives to itself, so it stays as a present
-  user turn at the surface tail. The content is provider-independent and never
-  empty: the session log is immutable but the model serving a session may
-  change later, and a strict OpenAI-compatible gateway rejects an empty user
-  message (HTTP 400, Issue #21).
+- **The marker content is empty (`content: []`).** It carries the dsh-rewind
+  plugin source and is a `user/message`, the only surface type that can cite
+  the shadowed seqs (`sourceEventSeqs`) — `assistant/message` can no longer
+  carry them (v2). It derives to itself, so it stays as a present user turn at
+  the surface tail. Adapters drop empty user messages before request
+  serialization (DeepSeek skips them; pi-ai protocols skip them except Bedrock's
+  `<empty>` placeholder).
 - **No ghost step frame is needed**: the token-meter step machine ignores
   `user/message`, and the session invariant imposes no open-turn requirement
   on it, so the marker is appended while idle, outside any turn, as one event.
@@ -128,7 +127,8 @@ Key invariants:
 ### Marker format history
 
 The current form is a `user/message` carrying a `surfaceOp.replace` over the
-shadowed range, `sourceEventSeqs`, and the constant `(empty message)` content.
+shadowed range, `sourceEventSeqs`, and empty content. Older markers may carry
+an `(empty message)` placeholder; detection ignores content.
 Earlier forms — a bare `assistant/message`, then a ghost turn frame — became
 unreadable once v2 reserved surface `replace` to a node that cites
 `sourceEventSeqs`; the `/dsh-rewind-fix` migration command rewrote them and was
