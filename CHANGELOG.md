@@ -10,7 +10,25 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.2...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.3...vNEXT
+
+## [0.30.3] - 2026-12-31
+
+> 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
+
+### 问题修复
+
+- **回退后，模型上下文里不再多出一条空消息。** 早期 DSH 会拒绝空内容的 user 消息（#21），回退标记因此改用 `(empty message)` 占位文本；现在 DSH 改为在请求序列化前丢弃空内容消息，这个限制已不成立，标记改用空内容，不再作为一条占位 user 消息进入模型输入（#140）。旧日志中已记录的标记仍可识别。（#141）@SiriLee
+
+---
+
+> DSH `>=0.4.0-rc.1 <0.5.0-0` supported
+
+### Bug Fixes
+
+- **A rewind no longer adds an empty message to the model context.** Early DSH rejected user messages with empty content (#21), so the rewind marker carried an `(empty message)` placeholder text; DSH now drops empty-content messages before request serialization, so that limitation no longer holds and the marker carries empty content again, no longer reaching the model as a placeholder user message (#140). Markers already logged remain recognized. (#141) @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.2...v0.30.3
 
 ## [0.30.2] - 2026-12-30
 
