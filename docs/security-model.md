@@ -79,12 +79,11 @@ check, so a store newer than this build is not discarded by it. See
 ## Conversation integrity
 
 The session log is **append-only** — the plugin never deletes or rewrites
-recorded history. A rewind appends a single marker event with constant
-placeholder content; the raw log (audit trail, search, `/export`) is untouched,
-only the model-visible surface is cut. The marker's constant content carries no
-untrusted text into the model context, and the client hides the withdrawn span
-from the rendered transcript. The marker shape is specified in
-[architecture](architecture.md).
+recorded history. A rewind appends a single marker event; the raw log (audit
+trail, search, `/export`) is untouched, only the model-visible surface is cut.
+The marker carries no untrusted text into the model context, and the client
+hides the withdrawn span from the rendered transcript. The marker shape is
+specified in [architecture](architecture.md).
 
 ## Filesystem containment
 

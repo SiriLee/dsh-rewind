@@ -87,9 +87,9 @@ export function assistantMessage(text: string): AssistantMessage {
   })
 }
 
-/** The `(empty message)`-content `user/message` rewind marker the host appends. */
+/** The `user/message` rewind marker the host appends. */
 export function rewindMarker(): UserMessage {
-  return createUserMessage({ content: [{ type: 'text', text: '(empty message)' }], source: REWIND_MARKER_SOURCE })
+  return createUserMessage({ content: [], source: REWIND_MARKER_SOURCE })
 }
 
 /**
