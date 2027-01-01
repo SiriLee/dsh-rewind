@@ -446,7 +446,7 @@ describe('session snapshot deletion', () => {
     expect(await readFile(join(victim, 'keep.txt'), 'utf8')).toBe('keep')
   })
 
-  it.runIf(posixOnly)('clears loaded state when directory removal fails', async () => {
+  it.runIf(posixOnly && process.getuid?.() !== 0)('clears loaded state when directory removal fails', async () => {
     await store.loadSession(view(['m1']))
     await checkpoint(['m1'])
     const checkpoints = join(storeRoot, sessionId, 'checkpoints')

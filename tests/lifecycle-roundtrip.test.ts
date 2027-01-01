@@ -445,7 +445,7 @@ describe('permanent session deletion cleanup', () => {
     await mounted.dispose()
   })
 
-  it.runIf(process.platform !== 'win32')('logs a failed deletion and continues with the other ids', async () => {
+  it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)('logs a failed deletion and continues with the other ids', async () => {
     const mounted = mount()
     apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
     const blocked = await seedSnapshots('blocked-session')
