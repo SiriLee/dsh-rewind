@@ -61,17 +61,16 @@ is replaced by that state. Per-file failures are reported individually.
 A failed gate fails closed: an invalid target, a missing store, a missing
 checkpoint, or a cancelled invocation aborts the rewind with an error. A store
 written by a **newer** build is refused as a whole — no checkpoint or version is
-read, written or restored — while the conversation rewind still works. The
-age-based sweep is a whole-directory operation, so it does not consult the store
-version.
+read, written or restored — while the conversation rewind still works.
+Whole-directory deletion does not consult the store version.
 
-**Automatic store deletion.** Two things delete session checkpoint directories:
-the opt-in automatic snapshot cleanup (off by default) removes whole directories
-of long-inactive sessions; separately, the new storage is discarded when the
-session format has changed (a DSH upgrade) or the store marker is not this
-build's; old members are untouched. Both stay confined to the store root, never
-follow a symlink out of it, never touch the conversation log, and the sweep
-never targets the active session. The newer-store check runs before the format
+**Store deletion.** The opt-in automatic snapshot cleanup (off by default)
+removes long-inactive session directories and never targets the active session.
+DSH's permanent session deletion removes the deleted sessions' directories. The
+new storage is also discarded when the session format has changed (a DSH
+upgrade) or the store marker is not this build's; old members are untouched.
+All stay confined to the store root, never follow a symlink out of it, and
+never touch the conversation log. The newer-store check runs before the format
 check, so a store newer than this build is not discarded by it. See
 [snapshot auto-cleanup](snapshot-auto-cleanup.md) and
 [the store format](format.md).

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_MAX_FILE_BYTES,
   UnknownStoreVersionError,
+  type DeleteSessionReport,
   type FileImpact,
   type PruneStaleReport,
   type RestoreOutcome,
@@ -37,6 +38,7 @@ interface NativeStore {
   preview(sessionId: string, messageId: string): Promise<string>
   restoreAfter(sessionId: string, messageId: string): Promise<string>
   pruneStale(keepActiveId: string | null, maxAgeDays: number, dryRun: boolean): Promise<string>
+  deleteSession(sessionId: string): Promise<string>
   readStoreVersion(sessionId: string): Promise<string>
 }
 
@@ -215,6 +217,11 @@ export class SnapshotStore {
     return native === null
       ? { scanned: 0, deleted: 0, freedBytes: 0, kept: 0, remainingBytes: 0, skippedActive: 0, dryRun: opts.dryRun === true }
       : decode(await native.pruneStale(opts.keepActiveId ?? null, opts.maxAgeDays, opts.dryRun === true))
+  }
+
+  async deleteSession(sessionId: string): Promise<DeleteSessionReport> {
+    const native = this.native
+    return native === null ? { removed: false } : decode(await native.deleteSession(sessionId))
   }
 
   async readStoreVersion(sessionId: string): Promise<number | null> {

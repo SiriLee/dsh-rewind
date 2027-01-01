@@ -228,8 +228,8 @@ This build reads only `meta.json`, `checkpoints/` and `versions/`. Old snapshot
 members — numeric anchor directories, `store`, `format` and the like — are never
 parsed, modified or deleted. They may coexist with the new storage in the same
 session directory and still count toward its size and activity; only
-[the stale-session sweep](snapshot-auto-cleanup.md) removes them. A one-time
-`legacy snapshot data ignored` warning is logged on load.
+whole-directory deletion removes them. A one-time `legacy snapshot data ignored`
+warning is logged on load.
 
 ## Versioning policy
 

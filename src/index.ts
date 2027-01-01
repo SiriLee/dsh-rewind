@@ -31,6 +31,7 @@ import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-settings'
+import type {} from '@deepseek-ai/dsh-workspace'
 import z from '@deepseek-ai/schemastery'
 import { join } from 'node:path'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
@@ -744,6 +745,17 @@ export function apply(ctx: Context, config?: Config): void {
       ctx.logger.warn(`[dsh-rewind] checkpoint store load failed for ${session.id}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }, { global: true })
+
+  ctx.on('workspace/session-deleted', async ({ sessionIds }) => {
+    if (lifecycle.signal.aborted) return
+    for (const sessionId of sessionIds) {
+      try {
+        await store.deleteSession(sessionId)
+      } catch (error) {
+        ctx.logger.warn(`[dsh-rewind] checkpoint store deletion failed for ${sessionId}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+  })
 
   // Registered globally: the boundary only needs the store, so a missing or
   // remounted fs service cannot stop checkpoint creation.
