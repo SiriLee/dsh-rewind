@@ -219,6 +219,14 @@ impl NativeSnapshotStore {
     }
 
     #[napi]
+    pub fn delete_session(&self, session_id: String) -> AsyncTask<JsonTask> {
+        let core = Arc::clone(&self.core);
+        AsyncTask::new(JsonTask::new(move || {
+            frame(core.delete_session(&session_id))
+        }))
+    }
+
+    #[napi]
     pub fn prune_stale(
         &self,
         keep_active_id: Option<String>,

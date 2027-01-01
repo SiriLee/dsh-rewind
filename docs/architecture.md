@@ -148,6 +148,8 @@ load / GC           read meta, drop malformed/orphan manifests, retain the
                     stays undefined until the next admitted step.
 pruneStale          stale-session sweep deletes the session directory
                     (new storage and old members), independent of references.
+deleteSession       a permanently deleted session's directory (same
+                    whole-directory operation as pruneStale).
 ```
 
 ## Open directions

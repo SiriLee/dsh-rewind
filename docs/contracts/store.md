@@ -29,6 +29,7 @@ and cleanup are no-ops, and previews/restores report `noCheckpoint: true`.
 | `abandonCurrent` | `sessionId` | — |
 | `preview` | `sessionId`, `messageId` | `{ files, skipped, noCheckpoint }` |
 | `restoreAfter` | `sessionId`, `messageId` | `{ restored, deleted, skipped, failed, noCheckpoint }` |
+| `deleteSession` | `sessionId` | `{ removed }` |
 | `pruneStale` | `{ keepActiveId?, maxAgeDays, dryRun? }` | `PruneStaleReport` |
 | `readStoreVersion` | `sessionId` | store version or `null` |
 
@@ -56,6 +57,10 @@ manifests per session.
 - Mutations of one session are serialized inside the store. `restoreAfter`
   plans and applies under one lock; a per-file failure is reported in `failed`
   and does not abort the pass.
+- `deleteSession` removes the session's whole directory (new storage and old
+  members) and clears its loaded state without consulting the store marker or
+  version. Missing or non-directory entries are left alone and a symbolic link
+  is never followed; `pruneStale` shares the same whole-directory deletion.
 - Crash states are part of the contract: leftover `*.tmp` files and orphan
   version files are inert and reclaimed by GC on load; a leftover restore temp
   is ignored and replaced by the next restore.

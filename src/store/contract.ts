@@ -102,6 +102,10 @@ export interface PruneStaleReport {
   readonly dryRun: boolean
 }
 
+export interface DeleteSessionReport {
+  readonly removed: boolean
+}
+
 /** Stable warning codes; the host shell turns them into log text. */
 export type StoreWarningCode =
   | 'legacy-data-ignored'

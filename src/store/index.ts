@@ -18,6 +18,7 @@ export {
 export { SnapshotStore } from './rust.ts'
 export type {
   Checkpoint,
+  DeleteSessionReport,
   FileImpact,
   FileState,
   PruneStaleReport,

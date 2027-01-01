@@ -4,7 +4,7 @@
  * Everything runs against real files under a temporary directory.
  */
 import { createHash } from 'node:crypto'
-import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -398,6 +398,69 @@ describe('load and retention', () => {
   })
 })
 
+describe('session snapshot deletion', () => {
+  it('removes the whole session directory and drops its loaded state', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    await mkdir(join(storeRoot, sessionId, '5'), { recursive: true })
+    await writeFile(join(storeRoot, sessionId, '5', 'old.json'), '{}', 'utf8')
+
+    expect(store.isLoaded(sessionId)).toBe(true)
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: true })
+    expect(store.isLoaded(sessionId)).toBe(false)
+    await expect(store.preview(sessionId, 'm1')).rejects.toThrow(/not loaded/)
+    await expect(stat(join(storeRoot, sessionId))).rejects.toThrow()
+  })
+
+  it('is idempotent and leaves other sessions untouched', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const other = new SnapshotStore(storeRoot)
+    await other.loadSession({ id: 'other-session', version: 4, messageIds: ['m1'] })
+    await other.createCheckpoints('other-session', 4, ['m1'])
+
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: true })
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: false })
+    expect(await other.deleteSession('never-existed')).toEqual({ removed: false })
+    await expect(stat(join(storeRoot, sessionId))).rejects.toThrow()
+    await expect(stat(join(storeRoot, 'other-session', 'checkpoints'))).resolves.toBeDefined()
+    expect(other.isLoaded('other-session')).toBe(true)
+  })
+
+  it('removes the directory without consulting the store version', async () => {
+    const dir = join(storeRoot, sessionId)
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'meta.json'), JSON.stringify({ store: 9, sessionFormat: 4 }), 'utf8')
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: true })
+    await expect(stat(dir)).rejects.toThrow()
+  })
+
+  it.runIf(posixOnly)('skips a symlink planted at the session path', async () => {
+    const victim = join(root, 'victim')
+    await mkdir(victim, { recursive: true })
+    await writeFile(join(victim, 'keep.txt'), 'keep', 'utf8')
+    await mkdir(storeRoot, { recursive: true })
+    await symlink(victim, join(storeRoot, sessionId))
+
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: false })
+    expect(await readFile(join(victim, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  it.runIf(posixOnly && process.getuid?.() !== 0)('clears loaded state when directory removal fails', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const checkpoints = join(storeRoot, sessionId, 'checkpoints')
+    await chmod(checkpoints, 0o500)
+    try {
+      await expect(store.deleteSession(sessionId)).rejects.toThrow()
+      expect(store.isLoaded(sessionId)).toBe(false)
+    } finally {
+      await chmod(checkpoints, 0o700)
+    }
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: true })
+  })
+})
+
 describe('fail-closed metadata', () => {
   it('refuses reads and writes from a newer store', async () => {
     await store.loadSession(view(['m1']))
@@ -446,6 +509,7 @@ describe('unavailable native platform', () => {
       await expect(unavailable.preview(sessionId, 'm1')).resolves.toEqual({ files: [], skipped: [], noCheckpoint: true })
       await expect(unavailable.restoreAfter(sessionId, 'm1')).resolves.toMatchObject({ restored: [], deleted: [], skipped: [], failed: [], noCheckpoint: true })
       await expect(unavailable.exists(join(ws, 'any.txt'))).resolves.toBe(false)
+      await expect(unavailable.deleteSession(sessionId)).resolves.toEqual({ removed: false })
       await expect(unavailable.readStoreVersion(sessionId)).resolves.toBeNull()
     } finally {
       Object.defineProperty(process, 'platform', platform)

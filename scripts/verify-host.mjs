@@ -27,6 +27,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { ArraySessionData, SessionDataService } from '@deepseek-ai/dsh-session-data'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
@@ -326,6 +327,19 @@ if (process.platform !== 'win32') {
   check('symlink path is reported as skipped with a reason', both.ok === true
     && both.value.files.skipped.some(item => item.path === file), JSON.stringify(both))
   check('symlink target is untouched', await readFile(victim, 'utf8') === 'victim', await readFile(victim, 'utf8'))
+}
+
+// 10. a permanent session deletion removes its snapshot directory
+{
+  const session = newSession(SessionId('verify-deleted'))
+  await runUserStep(session, 'first')
+  const other = newSession(SessionId('verify-kept'))
+  await runUserStep(other, 'first')
+  const dir = join(snapRoot, session.id)
+  const kept = join(snapRoot, other.id)
+  await ctx.parallel('workspace/session-deleted', { sessionIds: [session.id] })
+  check('session deletion removes its snapshot directory', !existsSync(dir), dir)
+  check('session deletion leaves other snapshots', existsSync(kept), kept)
 }
 
 console.log(failures === 0 ? 'verify-host: ok' : `verify-host: ${failures} failure(s)`)

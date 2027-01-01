@@ -129,6 +129,12 @@ pub struct PruneStaleReport {
     pub dry_run: bool,
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteSessionReport {
+    pub removed: bool,
+}
+
 #[derive(Debug)]
 pub enum StoreError {
     Message(String),
@@ -1441,6 +1447,14 @@ impl StoreCore {
         Ok(parse_meta(&value).map(|meta| meta.store))
     }
 
+    pub fn delete_session(&self, session_id: &str) -> StoreResult<DeleteSessionReport> {
+        let session = self.session(session_id);
+        let mut state = lock(&session.state);
+        let removed = self.remove_session_directory(&safe_session_id(session_id));
+        self.detach_session(session_id, &session, &mut state);
+        Ok(DeleteSessionReport { removed: removed? })
+    }
+
     pub fn prune_stale(
         &self,
         keep_active_id: Option<&str>,
@@ -1492,7 +1506,7 @@ impl StoreCore {
                 deleted += 1;
                 freed_bytes = freed_bytes.saturating_add(size);
                 if !dry_run {
-                    remove_path_force(&full, true)?;
+                    self.remove_session_directory(&name)?;
                 }
             } else {
                 kept += 1;
@@ -1513,6 +1527,31 @@ impl StoreCore {
         })
     }
 
+    fn remove_session_directory(&self, name: &str) -> StoreResult<bool> {
+        let dir = self.root.join(name);
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if metadata.is_dir() => {
+                remove_path_force(&dir, true)?;
+                Ok(true)
+            }
+            Ok(_) => Ok(false),
+            Err(error) if is_enoent(&error) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn detach_session(&self, session_id: &str, session: &Arc<Session>, state: &mut SessionState) {
+        Self::reset_state(state);
+        session.loaded.store(false, AtomicOrdering::Release);
+        let mut sessions = lock(&self.sessions);
+        if sessions
+            .get(session_id)
+            .is_some_and(|current| Arc::ptr_eq(current, session))
+        {
+            sessions.remove(session_id);
+        }
+    }
+
     fn forget_missing_sessions(&self) {
         let entries: Vec<(String, Arc<Session>)> = lock(&self.sessions)
             .iter()
@@ -1528,15 +1567,7 @@ impl StoreCore {
                 continue;
             }
             let mut state = lock(&session.state);
-            Self::reset_state(&mut state);
-            session.loaded.store(false, AtomicOrdering::Release);
-            let mut sessions = lock(&self.sessions);
-            if sessions
-                .get(&session_id)
-                .is_some_and(|current| Arc::ptr_eq(current, &session))
-            {
-                sessions.remove(&session_id);
-            }
+            self.detach_session(&session_id, &session, &mut state);
         }
     }
 }

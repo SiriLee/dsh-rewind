@@ -10,7 +10,7 @@
  * @module tests/lifecycle-roundtrip
  */
 import { existsSync } from 'node:fs'
-import { mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -409,5 +409,57 @@ describe('live disable → enable round trip', () => {
     await preStep(second, secondSession, [])
     expect(await waitUntil(() => !existsSync(secondStale))).toBe(true)
     await second.dispose()
+  })
+})
+
+describe('permanent session deletion cleanup', () => {
+  const seedSnapshots = async (sessionId: string): Promise<string> => {
+    const dir = join(snapRoot, sessionId)
+    await mkdir(join(dir, 'checkpoints'), { recursive: true })
+    await writeFile(join(dir, 'checkpoints', 'm1.json'), '{}', 'utf8')
+    return dir
+  }
+
+  const announceDeletion = async (mounted: Mounted, sessionIds: readonly string[]): Promise<void> => {
+    const handler = mounted.handlers.get('workspace/session-deleted') as unknown as (
+      payload: { sessionIds: readonly string[] },
+    ) => Promise<void>
+    await handler({ sessionIds })
+  }
+
+  it('deletes listed snapshots independently of cleanup and checkpointing settings', async () => {
+    const mounted = mount()
+    apply(mounted.ctx, testConfig({
+      snapshotDir: snapRoot,
+      autoCleanupEnabled: false,
+      fileCheckpointingEnabled: false,
+    }))
+    const removed = await seedSnapshots('deleted-session')
+    const kept = await seedSnapshots('kept-session')
+
+    await announceDeletion(mounted, ['deleted-session', 'missing-session'])
+
+    expect(existsSync(removed)).toBe(false)
+    expect(existsSync(kept)).toBe(true)
+    expect(mounted.logger.warn).not.toHaveBeenCalled()
+    await mounted.dispose()
+  })
+
+  it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)('logs a failed deletion and continues with the other ids', async () => {
+    const mounted = mount()
+    apply(mounted.ctx, testConfig({ snapshotDir: snapRoot }))
+    const blocked = await seedSnapshots('blocked-session')
+    const lockedChild = join(blocked, 'checkpoints')
+    await chmod(lockedChild, 0o500)
+    const removed = await seedSnapshots('removable-session')
+    try {
+      await announceDeletion(mounted, ['blocked-session', 'removable-session'])
+      expect(existsSync(removed)).toBe(false)
+      expect(existsSync(blocked)).toBe(true)
+      expect(mounted.logger.warn).toHaveBeenCalledWith(expect.stringContaining('blocked-session'))
+    } finally {
+      await chmod(lockedChild, 0o700)
+      await mounted.dispose()
+    }
   })
 })

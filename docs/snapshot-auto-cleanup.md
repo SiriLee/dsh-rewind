@@ -13,6 +13,9 @@ you've stopped using, and remove their snapshot directories on the first session
 activity after the plugin mounts to keep disk usage down. It never touches your
 active session, and it never touches your conversation.
 
+Permanent session deletion in DSH also removes that session's snapshot
+directory, regardless of this setting.
+
 ## Settings
 
 The auto-cleanup switch and the idle-day cutoff are this plugin entry's own
