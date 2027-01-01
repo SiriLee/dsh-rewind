@@ -10,7 +10,27 @@ and the release steps are documented in
 
 > 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
 
-**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.3...vNEXT
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.4...vNEXT
+
+## [0.30.4] - 2027-01-01
+
+> 适配 DSH `>=0.4.0-rc.1 <0.5.0-0`
+
+### 其他变更
+
+- **在 DSH 中永久删除会话时，该会话的快照目录会一并删除。** DSH `0.4.1-alpha.2` 正式引入官方的会话删除功能，本版监听其删除事件，在删除会话时一并删除该会话的快照目录，不受快照自动清理开关影响；删除失败会按会话记录日志。（#142）@SiriLee
+- **兼容性目标对齐 DSH `0.4.1-alpha.2`。** 审计目标与 `@deepseek-ai/*` 开发依赖升到 0.4.1-alpha.2；`engines.dsh` 与 peers 范围保持 `>=0.4.0-rc.1 <0.5.0-0` 不变。 @SiriLee
+
+---
+
+> DSH `>=0.4.0-rc.1 <0.5.0-0` supported
+
+### Chores
+
+- **Permanently deleting a session in DSH now removes that session's snapshot directory too.** DSH `0.4.1-alpha.2` introduced the official session-deletion feature; this release listens to its deletion event and removes the session's snapshot directory along with the session, regardless of the automatic snapshot cleanup switch, logging per-session failures. (#142) @SiriLee
+- **Align the compatibility target with DSH `0.4.1-alpha.2`.** The audit target and the `@deepseek-ai/*` devDependencies move to 0.4.1-alpha.2; the `engines.dsh` and peer ranges stay `>=0.4.0-rc.1 <0.5.0-0`. @SiriLee
+
+**Full Changelog**: https://github.com/SiriLee/dsh-rewind/compare/v0.30.3...v0.30.4
 
 ## [0.30.3] - 2026-12-31
 
