@@ -4,7 +4,7 @@
  * Everything runs against real files under a temporary directory.
  */
 import { createHash } from 'node:crypto'
-import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -444,6 +444,20 @@ describe('session snapshot deletion', () => {
 
     expect(await store.deleteSession(sessionId)).toEqual({ removed: false })
     expect(await readFile(join(victim, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  it.runIf(posixOnly)('clears loaded state when directory removal fails', async () => {
+    await store.loadSession(view(['m1']))
+    await checkpoint(['m1'])
+    const checkpoints = join(storeRoot, sessionId, 'checkpoints')
+    await chmod(checkpoints, 0o500)
+    try {
+      await expect(store.deleteSession(sessionId)).rejects.toThrow()
+      expect(store.isLoaded(sessionId)).toBe(false)
+    } finally {
+      await chmod(checkpoints, 0o700)
+    }
+    expect(await store.deleteSession(sessionId)).toEqual({ removed: true })
   })
 })
 

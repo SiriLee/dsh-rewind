@@ -54,7 +54,7 @@ import {
 } from './snapshot-cleanup.ts'
 
 export { SnapshotStore } from './store/index.ts'
-export type { Checkpoint, FileImpact, FileState, PruneStaleReport, RestoreOutcome, SkippedPath, StoreSession } from './store/index.ts'
+export type { Checkpoint, DeleteSessionReport, FileImpact, FileState, PruneStaleReport, RestoreOutcome, SkippedPath, StoreSession } from './store/index.ts'
 
 export const name = 'dsh-rewind'
 export const inject = ['tools', 'settings']

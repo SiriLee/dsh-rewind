@@ -1450,9 +1450,9 @@ impl StoreCore {
     pub fn delete_session(&self, session_id: &str) -> StoreResult<DeleteSessionReport> {
         let session = self.session(session_id);
         let mut state = lock(&session.state);
-        let removed = self.remove_session_directory(&safe_session_id(session_id))?;
+        let removed = self.remove_session_directory(&safe_session_id(session_id));
         self.detach_session(session_id, &session, &mut state);
-        Ok(DeleteSessionReport { removed })
+        Ok(DeleteSessionReport { removed: removed? })
     }
 
     pub fn prune_stale(
